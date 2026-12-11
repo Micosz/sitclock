@@ -99,66 +99,6 @@ final class HoverState: ObservableObject {
     @Published var on = false
 }
 
-/// หน้าตั้งค่า (popover)
-struct SettingsPanel: View {
-    @EnvironmentObject private var sit: SitTimer
-    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
-    @AppStorage(Pref.showSeconds) private var showSeconds = true
-    @AppStorage(Pref.use24h) private var use24h = true
-    @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("ตั้งค่า").font(.headline)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("นั่งรอบละ").font(.subheadline).foregroundStyle(.secondary)
-                Picker("นั่งรอบละ", selection: $sit.durationMinutes) {
-                    ForEach(SitConfig.durationChoices, id: \.self) { Text("\($0) นาที").tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("ธีม").font(.subheadline).foregroundStyle(.secondary)
-                HStack(spacing: 12) {
-                    ForEach(Theme.all) { t in
-                        Button { themeID = t.id } label: {
-                            VStack(spacing: 5) {
-                                Circle()
-                                    .fill(LinearGradient(colors: t.background, startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .overlay(Circle().fill(t.accent).frame(width: 9, height: 9))
-                                    .overlay(Circle().strokeBorder(themeID == t.id ? Color.accentColor : Color.secondary.opacity(0.3),
-                                                                   lineWidth: themeID == t.id ? 2.5 : 1))
-                                    .frame(width: 30, height: 30)
-                                Text(t.name).font(.caption2)
-                                    .foregroundStyle(themeID == t.id ? .primary : .secondary)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle("แสดงวินาที", isOn: $showSeconds)
-                Toggle("แบบ 24 ชั่วโมง", isOn: $use24h)
-                Toggle("ลอยอยู่เหนือหน้าต่างอื่น", isOn: $alwaysOnTop)
-            }
-            .toggleStyle(.switch)
-            .controlSize(.small)
-
-            Divider()
-            Label("⌃⌥S = กลับมานั่งแล้ว (กดได้จากทุกแอป)", systemImage: "keyboard")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(18)
-        .frame(width: 310)
-    }
-}
-
 /// ปรับแต่ง NSWindow ที่ SwiftUI ไม่มีให้: ลากได้ทั้งหน้าต่าง, ลอยบนสุด, ซ่อนปุ่มสัญญาณไฟ
 struct WindowAccessor: NSViewRepresentable {
     var alwaysOnTop: Bool

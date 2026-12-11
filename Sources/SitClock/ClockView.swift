@@ -23,7 +23,7 @@ struct ClockView: View {
 
     // แถบปุ่มจะโผล่เมื่อขยับเมาส์ และหายไปเองใน 3 วินาที
     private var controlsVisible: Bool {
-        forceControls || ui.showSettings || (ui.hovering && sit.now.timeIntervalSince(ui.lastMove) < 3)
+        forceControls || (ui.hovering && sit.now.timeIntervalSince(ui.lastMove) < 3)
     }
 
     // สีสถานะ: ปกติ → ใกล้หมด (80%) → หมดเวลา
@@ -169,6 +169,14 @@ struct ClockView: View {
                 (Text("ลุกในอีก  ").foregroundStyle(theme.secondary)
                  + Text(Fmt.mmss(sit.remaining)).monospacedDigit().fontWeight(.semibold))
                     .font(.system(size: 15 * s, design: .rounded))
+
+                // อยากลุกเองก่อนครบเวลา
+                Button { sit.standUpNow() } label: {
+                    Label("ลุกเลย", systemImage: "figure.walk")
+                }
+                .buttonStyle(PillButtonStyle(filled: false, color: statusColor, theme: theme, scale: s * 0.78))
+                .help("พักตอนนี้เลย (⌘L)")
+                .padding(.leading, 6 * s)
             }
 
             ProgressCapsule(value: sit.progress, color: statusColor, track: theme.faint, height: 10 * s)
@@ -218,15 +226,17 @@ struct ClockView: View {
             }
 
             HStack(spacing: 10 * s) {
-                ForEach(SitConfig.checklist.indices, id: \.self) { i in
-                    ChecklistChip(title: SitConfig.checklist[i], done: sit.checklist[i],
-                                  theme: theme, scale: s) { sit.checklist[i].toggle() }
+                ForEach(Array(sit.checklistItems.enumerated()), id: \.offset) { i, title in
+                    if !title.trimmingCharacters(in: .whitespaces).isEmpty {
+                        ChecklistChip(title: title, done: sit.isChecked(i),
+                                      theme: theme, scale: s) { sit.toggleCheck(i) }
+                    }
                 }
                 Spacer(minLength: 0)
             }
 
             HStack(spacing: 10 * s) {
-                if standing {
+                if standing, sit.rules.repeatMinutes > 0 {
                     Text("เตือนอีกครั้งใน \(Fmt.mmss(sit.nextAlertIn))")
                         .font(.system(size: 12 * s, design: .rounded))
                         .foregroundStyle(theme.secondary)
@@ -240,7 +250,7 @@ struct ClockView: View {
                 Button { sit.backToSeat() } label: {
                     HStack(spacing: 8 * s) {
                         Text("กลับมานั่งแล้ว")
-                        Text("⌃⌥S").opacity(0.55)
+                        if sit.hotKeyEnabled { Text("⌃⌥S").opacity(0.55) }
                     }
                 }
                 .buttonStyle(PillButtonStyle(filled: true, color: theme.alert, theme: theme, scale: s))
@@ -275,6 +285,9 @@ struct ClockView: View {
     @ViewBuilder
     private func timerButtons(_ s: CGFloat) -> some View {
         let paused = sit.phase == .paused
+        IconButton(icon: "figure.walk", help: "ลุกเลย (⌘L)", scale: s) { sit.standUpNow() }
+            .disabled(!sit.canStandUpNow)
+            .opacity(sit.canStandUpNow ? 1 : 0.35)
         IconButton(icon: "chair.fill", help: "กลับมานั่งแล้ว (⌃⌥S)", scale: s) { sit.backToSeat() }
         IconButton(icon: paused ? "play.fill" : "pause.fill", help: paused ? "ทำต่อ" : "พักชั่วคราว", scale: s) {
             sit.togglePause()
@@ -292,10 +305,14 @@ struct ClockView: View {
         IconButton(icon: "arrow.up.left.and.arrow.down.right", help: "เต็มจอ", scale: s) {
             NSApp.keyWindow?.toggleFullScreen(nil)
         }
-        IconButton(icon: "slider.horizontal.3", help: "ตั้งค่า", scale: s) { ui.showSettings.toggle() }
-            .popover(isPresented: $ui.showSettings, arrowEdge: .top) {
-                SettingsPanel().environmentObject(sit)
-            }
+        SettingsLink {
+            Image(systemName: "slider.horizontal.3")
+                .font(.system(size: 14 * s, weight: .medium))
+                .frame(width: 34 * s, height: 30 * s)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("ตั้งค่า (⌘,)")
     }
 
     // วันที่ภาษาไทย เช่น "วันพฤหัสบดีที่ 11 ธันวาคม"
@@ -311,5 +328,4 @@ struct ClockView: View {
 final class ClockUIState: ObservableObject {
     @Published var hovering = false
     @Published var lastMove = Date.distantPast
-    @Published var showSettings = false
 }

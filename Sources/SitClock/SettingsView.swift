@@ -1,0 +1,227 @@
+// SettingsView — หน้าตั้งค่า (⌘,) ปรับได้ทุกอย่างจากในแอป
+// แท็บ: การนั่ง · เช็กลิสต์ · หน้าตา · ทั่วไป
+
+import SwiftUI
+import SitCore
+
+struct SettingsView: View {
+    @EnvironmentObject private var sit: SitTimer
+
+    var body: some View {
+        TabView {
+            SittingSettings().tabItem { Label("การนั่ง", systemImage: "chair.fill") }
+            ChecklistSettings().tabItem { Label("เช็กลิสต์", systemImage: "checklist") }
+            AppearanceSettings().tabItem { Label("หน้าตา", systemImage: "paintpalette") }
+            GeneralSettings().tabItem { Label("ทั่วไป", systemImage: "gearshape") }
+        }
+        .environmentObject(sit)
+        .frame(width: 460, height: 540)
+        .onAppear { NSApp.activate(ignoringOtherApps: true) }   // เปิดจากเมนูบน menu bar แล้วให้ขึ้นหน้าสุด
+    }
+}
+
+// MARK: การนั่ง
+
+private struct SittingSettings: View {
+    @EnvironmentObject private var sit: SitTimer
+
+    private static let repeatOptions = [0, 1, 2, 3, 5, 10, 15, 30]
+    private static let awayOptions = [1, 2, 3, 5, 10, 15, 30, 60]
+
+    var body: some View {
+        Form {
+            Section {
+                Stepper(value: $sit.rules.sitMinutes, in: SitRules.sitRange, step: 5) {
+                    LabeledContent("นั่งรอบละ") {
+                        Text("\(sit.rules.sitMinutes) นาที").monospacedDigit().fontWeight(.semibold)
+                    }
+                }
+                HStack(spacing: 6) {
+                    Text("ปุ่มลัด").foregroundStyle(.secondary)
+                    Spacer()
+                    ForEach(SitConfig.durationPresets, id: \.self) { m in
+                        Button("\(m)") { sit.rules.sitMinutes = m }
+                            .buttonStyle(.bordered)
+                            .tint(sit.rules.sitMinutes == m ? .accentColor : nil)
+                    }
+                }
+                .controlSize(.small)
+            } footer: {
+                Text("เปลี่ยนระหว่างนั่งอยู่ จะเริ่มนับรอบใหม่ทันที")
+            }
+
+            Section {
+                Picker("เตือนซ้ำทุก", selection: $sit.rules.repeatMinutes) {
+                    ForEach(Self.repeatOptions, id: \.self) { m in
+                        Text(m == 0 ? "ไม่เตือนซ้ำ" : "\(m) นาที").tag(m)
+                    }
+                }
+                Toggle("มีเสียงตอนเตือน", isOn: $sit.alertSound)
+                HStack {
+                    Spacer()
+                    Button("ลองส่งการแจ้งเตือน") { sit.testAlert() }
+                }
+            } header: {
+                Text("การเตือน")
+            }
+
+            Section {
+                Picker("ถ้าหายไปเกิน", selection: $sit.rules.awayMinutes) {
+                    ForEach(Self.awayOptions, id: \.self) { Text("\($0) นาที").tag($0) }
+                }
+            } header: {
+                Text("ล็อกจอ / จอดับ / sleep")
+            } footer: {
+                Text("หายไปนานเกินนี้ นับว่าลุกไปแล้ว แล้วเริ่มรอบใหม่ให้เอง")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: เช็กลิสต์
+
+private struct ChecklistSettings: View {
+    @EnvironmentObject private var sit: SitTimer
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(sit.checklistItems.indices, id: \.self) { i in
+                    HStack {
+                        Image(systemName: "circle").foregroundStyle(.secondary)
+                        TextField("", text: item(i), prompt: Text("รายการที่ \(i + 1)"))
+                            .labelsHidden()
+                            .textFieldStyle(.plain)
+                            .multilineTextAlignment(.leading)
+                        Button {
+                            sit.checklistItems.remove(at: i)
+                        } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("ลบรายการนี้")
+                    }
+                }
+                if sit.checklistItems.count < SitConfig.maxChecklistItems {
+                    Button {
+                        sit.checklistItems.append("")
+                    } label: {
+                        Label("เพิ่มรายการ", systemImage: "plus.circle.fill")
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                }
+            } header: {
+                Text("สิ่งที่ทำตอนลุก")
+            } footer: {
+                Text("แสดงเป็นปุ่มให้ติ๊กตอนพัก และใช้เป็นข้อความในการแจ้งเตือน (สูงสุด \(SitConfig.maxChecklistItems) รายการ)")
+            }
+
+            Section {
+                LabeledContent("ข้อความแจ้งเตือน") {
+                    Text(SitConfig.alertMessage(checklist: sit.checklistItems))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.trailing)
+                }
+                HStack {
+                    Spacer()
+                    Button("ใช้รายการเริ่มต้น") { sit.checklistItems = SitConfig.defaultChecklist }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    /// binding ที่ไม่พังถ้าแถวถูกลบระหว่างพิมพ์
+    private func item(_ i: Int) -> Binding<String> {
+        Binding(
+            get: { i < sit.checklistItems.count ? sit.checklistItems[i] : "" },
+            set: { if i < sit.checklistItems.count { sit.checklistItems[i] = $0 } }
+        )
+    }
+}
+
+// MARK: หน้าตา
+
+private struct AppearanceSettings: View {
+    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.showSeconds) private var showSeconds = true
+    @AppStorage(Pref.use24h) private var use24h = true
+    @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
+
+    var body: some View {
+        Form {
+            Section("ธีม") {
+                HStack(spacing: 14) {
+                    ForEach(Theme.all) { t in
+                        Button { themeID = t.id } label: {
+                            VStack(spacing: 6) {
+                                Circle()
+                                    .fill(LinearGradient(colors: t.background, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .overlay(Circle().fill(t.accent).frame(width: 10, height: 10))
+                                    .overlay(Circle().strokeBorder(themeID == t.id ? Color.accentColor : Color.secondary.opacity(0.3),
+                                                                   lineWidth: themeID == t.id ? 2.5 : 1))
+                                    .frame(width: 36, height: 36)
+                                Text(t.name).font(.caption)
+                                    .foregroundStyle(themeID == t.id ? .primary : .secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+            }
+
+            Section("นาฬิกา") {
+                Toggle("แสดงวินาที", isOn: $showSeconds)
+                Toggle("แบบ 24 ชั่วโมง", isOn: $use24h)
+            }
+
+            Section("หน้าต่าง") {
+                Toggle("ลอยอยู่เหนือหน้าต่างอื่น", isOn: $alwaysOnTop)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: ทั่วไป
+
+private struct GeneralSettings: View {
+    @EnvironmentObject private var sit: SitTimer
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("เปิด SitClock เองตอน login", isOn: $sit.launchAtLogin)
+            } footer: {
+                Text("มีผลตั้งแต่ login ครั้งหน้า")
+            }
+
+            Section {
+                Toggle("คีย์ลัด ⌃⌥S = กลับมานั่งแล้ว (กดได้จากทุกแอป)", isOn: $sit.hotKeyEnabled)
+            } header: {
+                Text("คีย์ลัด")
+            } footer: {
+                Text("ในแอป: ⌘L ลุกเลย · ⌘P พัก/ทำต่อ · ⌘R รีเซ็ต · ⌘, ตั้งค่า")
+            }
+
+            Section {
+                HStack {
+                    Text("SitClock \(version)").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("คืนค่าเริ่มต้น") { sit.restoreDefaults() }
+                }
+            } footer: {
+                Text("คืนค่าเวลานั่ง การเตือน และเช็กลิสต์ เป็นค่าเริ่มต้น")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

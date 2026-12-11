@@ -19,6 +19,9 @@ struct SitClockApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("การนั่ง") {
+                Button("ลุกเลย") { sit.standUpNow() }
+                    .keyboardShortcut("l")
+                    .disabled(!sit.canStandUpNow)
                 Button("กลับมานั่งแล้ว") { sit.backToSeat() }
                     .keyboardShortcut("s", modifiers: [.control, .option])
                 Button("รับทราบ กำลังลุก") { sit.acknowledge() }
@@ -29,6 +32,11 @@ struct SitClockApp: App {
                 Button("รีเซ็ต") { sit.reset() }
                     .keyboardShortcut("r")
             }
+        }
+
+        // หน้าตั้งค่า (⌘,)
+        Settings {
+            SettingsView().environmentObject(sit)
         }
 
         // ตัวนับบน menu bar (ปิดหน้าต่างไปแล้วก็ยังทำงาน)
@@ -80,6 +88,9 @@ struct MenuBarContent: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         Divider()
+        if sit.canStandUpNow {
+            Button("ลุกเลย 🚶") { sit.standUpNow() }
+        }
         if sit.phase == .standUp {
             Button("รับทราบ กำลังลุก ✋") { sit.acknowledge() }
         }
@@ -89,9 +100,14 @@ struct MenuBarContent: View {
             .disabled(sit.isAlerting)
         Button("รีเซ็ต") { sit.reset() }
         Divider()
-        Picker("นั่งรอบละ", selection: $sit.durationMinutes) {
-            ForEach(SitConfig.durationChoices, id: \.self) { Text("\($0) นาที").tag($0) }
+        Menu("นั่งรอบละ \(sit.durationMinutes) นาที") {
+            ForEach(SitConfig.durationPresets, id: \.self) { m in
+                Toggle("\(m) นาที", isOn: Binding(get: { sit.durationMinutes == m },
+                                                  set: { _ in sit.rules.sitMinutes = m }))
+            }
         }
+        SettingsLink { Text("ตั้งค่า…") }
+            .keyboardShortcut(",")
         Divider()
         Button("ออกจาก SitClock") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
