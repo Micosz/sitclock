@@ -1,6 +1,7 @@
 // SitClockApp — จุดเริ่มต้นของแอป: หน้าต่างนาฬิกา + ไอคอนบน menu bar
 
 import SwiftUI
+import SitCore
 
 @main
 struct SitClockApp: App {
@@ -49,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         SitTimer.shared.start()
     }
+
+    func applicationWillTerminate(_ notification: Notification) { SitTimer.shared.stop() }
 
     // ปิดหน้าต่างแล้วแอปยังอยู่ (เตือนผ่าน menu bar ต่อ)
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

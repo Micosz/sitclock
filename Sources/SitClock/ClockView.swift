@@ -2,21 +2,24 @@
 // ทุกขนาดคูณด้วย s (scale) เพื่อให้ย่อ/ขยายหน้าต่างหรือเต็มจอแล้วยังสวย
 
 import SwiftUI
+import SitCore
 
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
-    @AppStorage("theme") private var themeID = Theme.midnight.id
-    @AppStorage("showSeconds") private var showSeconds = true
-    @AppStorage("use24h") private var use24h = true
-    @AppStorage("alwaysOnTop") private var alwaysOnTop = false
+    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.showSeconds) private var showSeconds = true
+    @AppStorage(Pref.use24h) private var use24h = true
+    @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
 
     /// บังคับโชว์แถบปุ่ม (ใช้ตอนเรนเดอร์ภาพพรีวิว)
     var forceControls = false
+    /// ใช้ธีมนี้แทนค่าที่ผู้ใช้ตั้งไว้ (ใช้ตอนเรนเดอร์ภาพพรีวิว)
+    var themeOverride: Theme? = nil
 
     // สถานะของหน้าจอ (ใช้ ObservableObject แทน @State เพื่อให้ build ได้ด้วย Command Line Tools อย่างเดียว)
     @StateObject private var ui = ClockUIState()
 
-    private var theme: Theme { Theme.named(themeID) }
+    private var theme: Theme { themeOverride ?? Theme.named(themeID) }
 
     // แถบปุ่มจะโผล่เมื่อขยับเมาส์ และหายไปเองใน 3 วินาที
     private var controlsVisible: Bool {

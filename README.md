@@ -87,15 +87,28 @@ rm ~/Library/LaunchAgents/io.github.micosz.sitclock.plist
 ## โครงสร้างโปรเจกต์
 
 ```
+Sources/SitCore/         กฎล้วนๆ ไม่แตะระบบ ทดสอบได้
+  SitSession.swift       สถานะนั่ง/พัก/เตือน: รับ SitEvent → คืน SitEffect
+  DailyStats.swift       สถิติรายวัน (ลุกกี่ครั้ง นั่งรวมเท่าไร)
+  SitConfig.swift        ค่าคงที่ และตัวจัดรูปแบบเวลา
 Sources/SitClock/
   SitClockApp.swift      จุดเริ่มแอป, หน้าต่าง, เมนูบน menu bar
-  SitTimer.swift         ตัวจับเวลา, สถิติ, คีย์ลัด, ตรวจจับ sleep/ล็อกจอ, notification
+  SitTimer.swift         ต่อสาย SitSession เข้ากับระบบจริง
+  SystemAdapters.swift   ตรวจจับ sleep/ล็อกจอ, notification, คีย์ลัด ⌃⌥S
+  Prefs.swift            คีย์การตั้งค่า
   ClockView.swift        หน้าจอหลัก
   Components.swift       ปุ่ม, หลอดเวลา, หน้าตั้งค่า, ตัวปรับหน้าต่าง
   Theme.swift            ชุดสี
   PreviewRenderer.swift  เรนเดอร์ภาพหน้าจอใน docs/
+Tests/SitCoreChecks/     เทสต์ของ SitCore
 scripts/
-  build.sh · install.sh · uninstall.sh · make_icon.sh
+  build.sh · test.sh · install.sh · uninstall.sh · make_icon.sh
+```
+
+รันเทสต์ (ใช้แค่ Command Line Tools ไม่ต้องมี Xcode):
+
+```bash
+./scripts/test.sh
 ```
 
 เปิดใน Xcode ได้ด้วย `open Package.swift` ส่วนภาพหน้าจอใน `docs/` สร้างใหม่ได้ด้วยคำสั่งนี้:

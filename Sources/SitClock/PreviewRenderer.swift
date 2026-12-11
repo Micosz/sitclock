@@ -2,6 +2,7 @@
 // รัน: SitClock.app/Contents/MacOS/SitClock --render-preview docs/
 
 import SwiftUI
+import SitCore
 
 @MainActor
 enum PreviewRenderer {
@@ -14,9 +15,6 @@ enum PreviewRenderer {
     }
 
     static func run(outputDir: String) {
-        let defaults = UserDefaults.standard
-        let savedTheme = defaults.string(forKey: "theme")   // เก็บค่าธีมเดิมไว้คืนทีหลัง
-
         // เวลาตัวอย่าง: 14:32:08
         let c = DateComponents(year: 2026, month: 12, day: 11, hour: 14, minute: 32, second: 8)
         let date = Calendar(identifier: .gregorian).date(from: c) ?? Date()
@@ -33,9 +31,8 @@ enum PreviewRenderer {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         for shot in shots {
-            defaults.set(shot.theme, forKey: "theme")
             let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, at: date)
-            let view = ClockView(forceControls: shot.controls)
+            let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme))
                 .environmentObject(timer)
                 .frame(width: 760, height: 460)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -50,7 +47,5 @@ enum PreviewRenderer {
             try? png.write(to: dir.appendingPathComponent("\(shot.name).png"))
             print("rendered \(shot.name).png")
         }
-
-        if let savedTheme { defaults.set(savedTheme, forKey: "theme") } else { defaults.removeObject(forKey: "theme") }
     }
 }
