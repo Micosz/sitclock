@@ -41,6 +41,7 @@ struct ClockView: View {
             let s = max(0.45, min(geo.size.width / 760, geo.size.height / 460))
             ZStack {
                 background
+                motif(s).allowsHitTesting(false)
                 glow(s)
 
                 VStack(spacing: 0) {
@@ -100,6 +101,41 @@ struct ClockView: View {
             LinearGradient(colors: theme.background, startPoint: .topLeading, endPoint: .bottomTrailing)
             LinearGradient(colors: theme.alertBackground, startPoint: .topLeading, endPoint: .bottomTrailing)
                 .opacity(sit.isAlerting ? 1 : 0)
+        }
+    }
+
+    /// ลวดลายของธีมประเทศ
+    @ViewBuilder
+    private func motif(_ s: CGFloat) -> some View {
+        switch theme.motif {
+        case .stripes(let colors, let weights)?:
+            VStack(spacing: 0) {
+                Spacer()
+                let total = weights.reduce(0, +)
+                ForEach(colors.indices, id: \.self) { i in
+                    colors[i].frame(height: 14 * s * weights[i] / total)
+                }
+            }
+        case .tricolor(let colors)?:
+            VStack(spacing: 0) {
+                Spacer()
+                HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
+                    .frame(height: 8 * s)
+            }
+        case .sun(let color)?:
+            Circle().fill(color.opacity(0.13))
+                .frame(width: 320 * s, height: 320 * s)
+                .offset(y: -40 * s)
+        case .yinYang(let top, let bottom)?:
+            Circle()
+                .fill(LinearGradient(stops: [.init(color: top, location: 0.5), .init(color: bottom, location: 0.5)],
+                                     startPoint: .top, endPoint: .bottom))
+                .opacity(0.1)
+                .rotationEffect(.degrees(-30))
+                .frame(width: 320 * s, height: 320 * s)
+                .offset(y: -40 * s)
+        case nil:
+            EmptyView()
         }
     }
 
