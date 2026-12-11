@@ -3,6 +3,14 @@
 import SwiftUI
 
 struct Theme: Identifiable, Equatable {
+    /// ลวดลายประจำธีมประเทศ
+    enum Motif: Equatable {
+        case stripes([Color], weights: [CGFloat])   // แถบธงแนวนอนที่ขอบล่าง
+        case tricolor([Color])                      // แถบสามสีเรียงซ้ายไปขวาที่ขอบล่าง
+        case sun(Color)                             // วงกลมจางๆ หลังนาฬิกา
+        case yinYang(Color, Color)                  // วงกลมสองสี บน/ล่าง
+    }
+
     let id: String
     let name: String
     let background: [Color]      // ไล่สีพื้นหลังปกติ
@@ -12,11 +20,14 @@ struct Theme: Identifiable, Equatable {
     let warn: Color              // ใกล้หมดเวลา
     let alert: Color             // หมดเวลา
     let isDark: Bool
+    var motif: Motif? = nil
 
     var secondary: Color { text.opacity(0.55) }
     var faint: Color { text.opacity(0.08) }
 
-    static let all: [Theme] = [midnight, ocean, forest, dusk, graphite, mono, paper, sakura]
+    static let all: [Theme] = basics + countries
+    static let basics: [Theme] = [midnight, ocean, forest, dusk, graphite, mono, paper, sakura]
+    static let countries: [Theme] = [thailand, japan, korea, france]
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? midnight }
 
     static let midnight = Theme(
@@ -74,6 +85,41 @@ struct Theme: Identifiable, Equatable {
         alertBackground: [Color(hex: 0xFFE4D6), Color(hex: 0xFBC7B5)],
         text: Color(hex: 0x3A2230), accent: Color(hex: 0xD9468F),
         warn: Color(hex: 0xD97706), alert: Color(hex: 0xDC2626), isDark: false)
+
+    // MARK: ธีมประเทศ
+
+    static let thailand = Theme(
+        id: "thailand", name: "🇹🇭 ไทย",
+        background: [Color(hex: 0x0E1A3A), Color(hex: 0x23306A)],
+        alertBackground: [Color(hex: 0x3A0E18), Color(hex: 0x6A1A2A)],
+        text: Color(hex: 0xFFF8E7), accent: Color(hex: 0xF5C542),
+        warn: Color(hex: 0xFB923C), alert: Color(hex: 0xF87171), isDark: true,
+        motif: .stripes([Color(hex: 0xA51931), Color(hex: 0xF4F5F8), Color(hex: 0x2D2A4A),
+                         Color(hex: 0xF4F5F8), Color(hex: 0xA51931)], weights: [1, 1, 2, 1, 1]))
+
+    static let japan = Theme(
+        id: "japan", name: "🇯🇵 ญี่ปุ่น",
+        background: [Color(hex: 0xFBF8F2), Color(hex: 0xEFE8DC)],
+        alertBackground: [Color(hex: 0xFCE9E4), Color(hex: 0xF5CFC5)],
+        text: Color(hex: 0x1F1A17), accent: Color(hex: 0xBC002D),
+        warn: Color(hex: 0xC2410C), alert: Color(hex: 0xBC002D), isDark: false,
+        motif: .sun(Color(hex: 0xBC002D)))
+
+    static let korea = Theme(
+        id: "korea", name: "🇰🇷 เกาหลี",
+        background: [Color(hex: 0xF8F9FB), Color(hex: 0xE6EAF2)],
+        alertBackground: [Color(hex: 0xFCE8EA), Color(hex: 0xF5CDD2)],
+        text: Color(hex: 0x111827), accent: Color(hex: 0x0047A0),
+        warn: Color(hex: 0xD97706), alert: Color(hex: 0xCD2E3A), isDark: false,
+        motif: .yinYang(Color(hex: 0xCD2E3A), Color(hex: 0x0047A0)))
+
+    static let france = Theme(
+        id: "france", name: "🇫🇷 ฝรั่งเศส",
+        background: [Color(hex: 0x0B1530), Color(hex: 0x1A2752)],
+        alertBackground: [Color(hex: 0x2E0D14), Color(hex: 0x561826)],
+        text: Color(hex: 0xF5F7FF), accent: Color(hex: 0x60A5FA),
+        warn: Color(hex: 0xFBBF24), alert: Color(hex: 0xEF4135), isDark: true,
+        motif: .tricolor([Color(hex: 0x0055A4), Color(hex: 0xFFFFFF), Color(hex: 0xEF4135)]))
 }
 
 extension Color {

@@ -165,9 +165,21 @@ private struct AppearanceSettings: View {
                 .padding(.vertical, 4)
             }
 
-            Section("พื้นหลัง") {
+            Section("พื้นหลัง") { backgroundGrid(Theme.basics) }
+            Section("ธีมประเทศ") { backgroundGrid(Theme.countries) }
+
+            Section("นาฬิกา") {
+                Toggle("แสดงวินาที", isOn: $showSeconds)
+                Toggle("แบบ 24 ชั่วโมง", isOn: $use24h)
+                Toggle("ลอยอยู่เหนือหน้าต่างอื่น", isOn: $alwaysOnTop)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func backgroundGrid(_ themes: [Theme]) -> some View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
-                    ForEach(Theme.all) { t in
+                    ForEach(themes) { t in
                         Button { themeID = t.id } label: {
                             VStack(spacing: 6) {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -186,15 +198,6 @@ private struct AppearanceSettings: View {
                     }
                 }
                 .padding(.vertical, 4)
-            }
-
-            Section("นาฬิกา") {
-                Toggle("แสดงวินาที", isOn: $showSeconds)
-                Toggle("แบบ 24 ชั่วโมง", isOn: $use24h)
-                Toggle("ลอยอยู่เหนือหน้าต่างอื่น", isOn: $alwaysOnTop)
-            }
-        }
-        .formStyle(.grouped)
     }
 }
 
