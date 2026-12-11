@@ -1,4 +1,4 @@
-// Theme — ชุดสีของนาฬิกา เลือกได้จากปุ่มตั้งค่า
+// Theme — ชุดสีพื้นหลัง (และสีหลอด/สีเตือน) เลือกได้ในหน้าตั้งค่า
 
 import SwiftUI
 
@@ -16,7 +16,7 @@ struct Theme: Identifiable, Equatable {
     var secondary: Color { text.opacity(0.55) }
     var faint: Color { text.opacity(0.08) }
 
-    static let all: [Theme] = [midnight, paper, forest, dusk, mono]
+    static let all: [Theme] = [midnight, ocean, forest, dusk, graphite, mono, paper, sakura]
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? midnight }
 
     static let midnight = Theme(
@@ -53,6 +53,27 @@ struct Theme: Identifiable, Equatable {
         alertBackground: [Color(hex: 0x140606), Color(hex: 0x260A0A)],
         text: Color(hex: 0xF5F5F5), accent: Color(hex: 0xF5F5F5),
         warn: Color(hex: 0xFACC15), alert: Color(hex: 0xF87171), isDark: true)
+
+    static let ocean = Theme(
+        id: "ocean", name: "Ocean",
+        background: [Color(hex: 0x031B2E), Color(hex: 0x0B3B5C)],
+        alertBackground: [Color(hex: 0x2A0F1E), Color(hex: 0x52213A)],
+        text: Color(hex: 0xE6F6FF), accent: Color(hex: 0x38BDF8),
+        warn: Color(hex: 0xFCD34D), alert: Color(hex: 0xFB7185), isDark: true)
+
+    static let graphite = Theme(
+        id: "graphite", name: "Graphite",
+        background: [Color(hex: 0x1C1C1E), Color(hex: 0x2C2C30)],
+        alertBackground: [Color(hex: 0x2A1515), Color(hex: 0x3D1C1C)],
+        text: Color(hex: 0xF2F2F7), accent: Color(hex: 0x0A84FF),
+        warn: Color(hex: 0xFF9F0A), alert: Color(hex: 0xFF453A), isDark: true)
+
+    static let sakura = Theme(
+        id: "sakura", name: "Sakura",
+        background: [Color(hex: 0xFFF1F3), Color(hex: 0xFBDDE4)],
+        alertBackground: [Color(hex: 0xFFE4D6), Color(hex: 0xFBC7B5)],
+        text: Color(hex: 0x3A2230), accent: Color(hex: 0xD9468F),
+        warn: Color(hex: 0xD97706), alert: Color(hex: 0xDC2626), isDark: false)
 }
 
 extension Color {
