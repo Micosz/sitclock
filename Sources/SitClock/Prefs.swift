@@ -2,6 +2,11 @@
 
 enum Pref {
     static let duration = "durationMinutes"
+    static let repeatMinutes = "repeatMinutes"
+    static let awayMinutes = "awayMinutes"
+    static let checklist = "checklistItems"
+    static let alertSound = "alertSound"
+    static let hotKey = "hotKeyEnabled"
     static let theme = "theme"
     static let showSeconds = "showSeconds"
     static let use24h = "use24h"

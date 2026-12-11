@@ -68,12 +68,13 @@ final class Alerter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    func alert(minutes: Int) {
-        guard allowed else { return fallback() }
+    func alert(minutes: Int, checklist: [String], sound: Bool) {
+        let body = SitConfig.alertMessage(checklist: checklist)
+        guard allowed else { return fallback(body, sound: sound) }
         let c = UNMutableNotificationContent()
         c.title = "🚶 นั่งครบ \(minutes) นาทีแล้ว"
-        c.body = SitConfig.alertMessage
-        c.sound = .default
+        c.body = body
+        c.sound = sound ? .default : nil
         c.categoryIdentifier = Self.category
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
@@ -84,12 +85,12 @@ final class Alerter: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// สำรอง: ไม่ได้อนุญาต notification → ใช้ AppleScript (ข้อความส่งเป็น argument ไม่ต่อเข้าไปในสคริปต์)
-    private func fallback() {
+    private func fallback(_ body: String, sound: Bool) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        p.arguments = ["-e", "on run argv",
-                       "-e", "display notification (item 1 of argv) with title \"SitClock\" sound name \"Glass\"",
-                       "-e", "end run", SitConfig.alertMessage]
+        let show = sound ? "display notification (item 1 of argv) with title \"SitClock\" sound name \"Glass\""
+                         : "display notification (item 1 of argv) with title \"SitClock\""
+        p.arguments = ["-e", "on run argv", "-e", show, "-e", "end run", body]
         try? p.run()
     }
 
@@ -130,5 +131,37 @@ final class GlobalHotKey {
     deinit {
         if let ref { UnregisterEventHotKey(ref) }
         if let handler { RemoveEventHandler(handler) }
+    }
+}
+
+/// เปิดเองตอน login ผ่าน LaunchAgent (ไฟล์เดียวกับที่ scripts/install.sh สร้าง)
+/// ปิด = ลบไฟล์ มีผลตั้งแต่ login ครั้งหน้า ตัวที่เปิดอยู่ตอนนี้ไม่ถูกปิด
+enum LoginItem {
+    static let label = "io.github.micosz.sitclock"
+
+    static var plistURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/\(label).plist")
+    }
+
+    static var isEnabled: Bool { FileManager.default.fileExists(atPath: plistURL.path) }
+
+    static func setEnabled(_ on: Bool) throws {
+        let fm = FileManager.default
+        guard on else {
+            if isEnabled { try fm.removeItem(at: plistURL) }
+            return
+        }
+        guard let exe = Bundle.main.executablePath else { return }
+        let plist: [String: Any] = [
+            "Label": label,
+            "ProgramArguments": [exe],
+            "RunAtLoad": true,
+            "KeepAlive": ["SuccessfulExit": false],   // เปิดใหม่ถ้าแครช แต่ไม่เปิดถ้ากดออกเอง
+            "ProcessType": "Interactive",
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try fm.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: plistURL, options: .atomic)
     }
 }
