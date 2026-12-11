@@ -15,7 +15,7 @@ struct SettingsView: View {
             GeneralSettings().tabItem { Label("ทั่วไป", systemImage: "gearshape") }
         }
         .environmentObject(sit)
-        .frame(width: 460, height: 540)
+        .frame(width: 480, height: 560)
         .onAppear { NSApp.activate(ignoringOtherApps: true) }   // เปิดจากเมนูบน menu bar แล้วให้ขึ้นหน้าสุด
     }
 }
@@ -146,44 +146,82 @@ private struct ChecklistSettings: View {
 
 private struct AppearanceSettings: View {
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.showSeconds) private var showSeconds = true
     @AppStorage(Pref.use24h) private var use24h = true
     @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
 
+    private var theme: Theme { Theme.named(themeID) }
+
     var body: some View {
         Form {
-            Section("ธีม") {
-                HStack(spacing: 14) {
+            Section("สไตล์นาฬิกา") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                    ForEach(ClockStyle.all) { st in
+                        Button { styleID = st.id } label: { StyleTile(style: st, theme: theme, selected: styleID == st.id) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+
+            Section("พื้นหลัง") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
                     ForEach(Theme.all) { t in
                         Button { themeID = t.id } label: {
                             VStack(spacing: 6) {
-                                Circle()
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .fill(LinearGradient(colors: t.background, startPoint: .topLeading, endPoint: .bottomTrailing))
                                     .overlay(Circle().fill(t.accent).frame(width: 10, height: 10))
-                                    .overlay(Circle().strokeBorder(themeID == t.id ? Color.accentColor : Color.secondary.opacity(0.3),
-                                                                   lineWidth: themeID == t.id ? 2.5 : 1))
-                                    .frame(width: 36, height: 36)
+                                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .strokeBorder(themeID == t.id ? Color.accentColor : Color.secondary.opacity(0.3),
+                                                      lineWidth: themeID == t.id ? 2.5 : 1))
+                                    .frame(height: 38)
                                 Text(t.name).font(.caption)
                                     .foregroundStyle(themeID == t.id ? .primary : .secondary)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .frame(maxWidth: .infinity)
                 .padding(.vertical, 4)
             }
 
             Section("นาฬิกา") {
                 Toggle("แสดงวินาที", isOn: $showSeconds)
                 Toggle("แบบ 24 ชั่วโมง", isOn: $use24h)
-            }
-
-            Section("หน้าต่าง") {
                 Toggle("ลอยอยู่เหนือหน้าต่างอื่น", isOn: $alwaysOnTop)
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// ตัวอย่างสไตล์นาฬิกาบนพื้นหลังที่เลือกอยู่
+private struct StyleTile: View {
+    let style: ClockStyle
+    let theme: Theme
+    let selected: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(LinearGradient(colors: theme.background, startPoint: .topLeading, endPoint: .bottomTrailing))
+                Text("12:34")
+                    .font(.system(size: 26 * style.size, weight: style.weight, design: style.design))
+                    .monospacedDigit()
+                    .foregroundStyle(style.fill(theme: theme, status: theme.accent))
+                    .shadow(color: style.glow ? theme.accent.opacity(0.8) : .clear, radius: 6)
+            }
+            .frame(height: 58)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: selected ? 2.5 : 1))
+            Text(style.name).font(.caption)
+                .foregroundStyle(selected ? .primary : .secondary)
+        }
+        .contentShape(Rectangle())
     }
 }
 
