@@ -18,7 +18,8 @@ public enum SitEvent: Equatable, Sendable {
     case acknowledge                   // "รับทราบ" หยุดเตือนซ้ำ
     case togglePause
     case reset                         // เวลาเต็ม แล้วหยุดรอ
-    case setDuration(minutes: Int)
+    case standUpNow                    // ลุกเองก่อนครบเวลา
+    case setRules(SitRules)            // เปลี่ยนค่าตั้ง
     case returned(after: TimeInterval) // กลับมาหน้าจอหลังหายไปกี่วินาที
 }
 
@@ -33,29 +34,33 @@ public enum SitEffect: Equatable, Sendable {
 
 public struct SitSession: Equatable, Sendable {
     public private(set) var phase: SitPhase
-    public private(set) var durationMinutes: Int
+    public private(set) var rules: SitRules
     public private(set) var endDate: Date
     public private(set) var breakStarted: Date
     public private(set) var nextAlert: Date
-    public var checklist: [Bool]
+    /// ข้อในเช็กลิสต์ที่ติ๊กแล้ว (ล้างทุกครั้งที่เริ่มรอบใหม่)
+    public private(set) var checked: Set<Int> = []
     private var pausedRemaining: TimeInterval
     private var lastTick: Date
 
-    public init(durationMinutes: Int = SitConfig.defaultMinutes, now: Date) {
-        let minutes = SitConfig.durationChoices.contains(durationMinutes) ? durationMinutes : SitConfig.defaultMinutes
+    public init(rules: SitRules = .standard, now: Date) {
         self.phase = .sitting
-        self.durationMinutes = minutes
-        self.endDate = now.addingTimeInterval(TimeInterval(minutes * 60))
+        self.rules = rules
+        self.endDate = now.addingTimeInterval(rules.sitDuration)
         self.breakStarted = now
         self.nextAlert = now
-        self.checklist = Self.freshChecklist
-        self.pausedRemaining = TimeInterval(minutes * 60)
+        self.pausedRemaining = rules.sitDuration
         self.lastTick = now
+    }
+
+    public mutating func toggleCheck(_ index: Int) {
+        if checked.contains(index) { checked.remove(index) } else { checked.insert(index) }
     }
 
     // MARK: ค่าที่คำนวณได้ (ส่งเวลาปัจจุบันเข้ามา)
 
-    public var fullDuration: TimeInterval { TimeInterval(durationMinutes * 60) }
+    public var durationMinutes: Int { rules.sitMinutes }
+    public var fullDuration: TimeInterval { rules.sitDuration }
     public var isAlerting: Bool { phase == .standUp || phase == .onBreak }
 
     /// เวลาที่เหลือก่อนต้องลุก
@@ -121,9 +126,21 @@ public struct SitSession: Equatable, Sendable {
             phase = .paused
             return [.clearNotifications]
 
-        case .setDuration(let minutes):
-            guard SitConfig.durationChoices.contains(minutes), minutes != durationMinutes else { return [] }
-            durationMinutes = minutes
+        case .standUpNow:
+            // ลุกเองก่อนครบเวลา → เข้าช่วงพักเลย (กลับมานั่งแล้วนับเป็นการลุก 1 ครั้ง)
+            guard phase == .sitting || phase == .paused else { return [] }
+            phase = .onBreak
+            breakStarted = now
+            checked = []
+            return [.clearNotifications]
+
+        case .setRules(let new):
+            let old = rules
+            rules = new
+            if new.repeatMinutes != old.repeatMinutes, phase == .standUp {
+                nextAlert = nextAlertDate(after: now)
+            }
+            guard new.sitMinutes != old.sitMinutes else { return [] }
             switch phase {
             case .sitting: return startRound(at: now)
             case .paused:  pausedRemaining = fullDuration; return []
@@ -132,7 +149,7 @@ public struct SitSession: Equatable, Sendable {
 
         case .returned(let awayFor):
             lastTick = now   // ไม่นับช่วงที่หายไปเป็นเวลานั่ง
-            guard awayFor >= SitConfig.awayThreshold else { return [] }
+            guard awayFor >= rules.awayThreshold else { return [] }
             // หายไปเกิน 5 นาที = ลุกไปแล้ว
             if phase == .paused {
                 pausedRemaining = fullDuration
@@ -144,7 +161,10 @@ public struct SitSession: Equatable, Sendable {
 
     // MARK: ภายใน
 
-    private static var freshChecklist: [Bool] { Array(repeating: false, count: SitConfig.checklist.count) }
+    /// เวลาเตือนรอบถัดไป (ปิดเตือนซ้ำ = ไม่มีวันถึง)
+    private func nextAlertDate(after now: Date) -> Date {
+        rules.repeatInterval.map { now.addingTimeInterval($0) } ?? .distantFuture
+    }
 
     private mutating func tick(at now: Date, away: Bool) -> [SitEffect] {
         let delta = now.timeIntervalSince(lastTick)
@@ -158,10 +178,10 @@ public struct SitSession: Equatable, Sendable {
         case .sitting where now >= endDate:
             phase = .standUp
             breakStarted = now
-            nextAlert = now.addingTimeInterval(SitConfig.repeatAlert)
+            nextAlert = nextAlertDate(after: now)
             if !away { effects += [.alert, .requestAttention] }
         case .standUp where now >= nextAlert:
-            nextAlert = now.addingTimeInterval(SitConfig.repeatAlert)
+            nextAlert = nextAlertDate(after: now)
             if !away { effects.append(.alert) }
         default:
             break
@@ -173,7 +193,7 @@ public struct SitSession: Equatable, Sendable {
         phase = .sitting
         endDate = now.addingTimeInterval(fullDuration)
         lastTick = now
-        checklist = Self.freshChecklist
+        checked = []
         return [.clearNotifications]
     }
 
@@ -186,7 +206,7 @@ public struct SitSession: Equatable, Sendable {
         s.pausedRemaining = remaining
         s.breakStarted = now.addingTimeInterval(-133)
         s.nextAlert = now.addingTimeInterval(227)
-        if phase == .onBreak { s.checklist = [true, true, false] }
+        if phase == .onBreak { s.checked = [0, 1] }
         return s
     }
 }
