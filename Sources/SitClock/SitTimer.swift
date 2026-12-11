@@ -12,18 +12,55 @@ final class SitTimer: ObservableObject {
     @Published private(set) var stats: DailyStats
     @Published private(set) var now: Date
 
+    // ค่าตั้งที่ปรับได้ในหน้าตั้งค่า (บันทึกทันทีที่เปลี่ยน)
+    @Published var checklistItems: [String] {
+        didSet { defaults?.set(checklistItems, forKey: Pref.checklist) }
+    }
+    @Published var alertSound: Bool {
+        didSet { defaults?.set(alertSound, forKey: Pref.alertSound) }
+    }
+    @Published var hotKeyEnabled: Bool {
+        didSet {
+            defaults?.set(hotKeyEnabled, forKey: Pref.hotKey)
+            if ticker != nil { updateHotKey() }
+        }
+    }
+    @Published var launchAtLogin: Bool {
+        didSet {
+            guard launchAtLogin != oldValue, !restoringLogin else { return }
+            do { try LoginItem.setEnabled(launchAtLogin) } catch {
+                NSLog("SitClock: ตั้งค่าเปิดตอน login ไม่สำเร็จ (\(error))")
+                restoringLogin = true
+                launchAtLogin = oldValue
+                restoringLogin = false
+            }
+        }
+    }
+
     private let defaults: UserDefaults?
     private let presence = PresenceMonitor()
     private let alerter = Alerter()
     private var hotKey: GlobalHotKey?
     private var ticker: Timer?
+    private var restoringLogin = false
 
     init(defaults: UserDefaults? = .standard, now: Date = Date()) {
         self.defaults = defaults
         self.now = now
-        let saved = defaults?.integer(forKey: Pref.duration) ?? 0
-        session = SitSession(durationMinutes: saved, now: now)
+        session = SitSession(rules: Self.loadRules(defaults), now: now)
         stats = DailyStats(store: defaults, now: now)
+        checklistItems = defaults?.stringArray(forKey: Pref.checklist) ?? SitConfig.defaultChecklist
+        alertSound = defaults?.object(forKey: Pref.alertSound) as? Bool ?? true
+        hotKeyEnabled = defaults?.object(forKey: Pref.hotKey) as? Bool ?? true
+        launchAtLogin = defaults == nil ? false : LoginItem.isEnabled
+    }
+
+    private static func loadRules(_ d: UserDefaults?) -> SitRules {
+        let std = SitRules.standard
+        func int(_ key: String, _ fallback: Int) -> Int { (d?.object(forKey: key) as? Int) ?? fallback }
+        return SitRules(sitMinutes: int(Pref.duration, std.sitMinutes),
+                        repeatMinutes: int(Pref.repeatMinutes, std.repeatMinutes),
+                        awayMinutes: int(Pref.awayMinutes, std.awayMinutes))
     }
 
     // MARK: ค่าที่ UI ใช้
@@ -39,18 +76,32 @@ final class SitTimer: ObservableObject {
     var breaksToday: Int { stats.breaks }
     var sittingToday: TimeInterval { stats.sitting }
 
-    var checklist: [Bool] {
-        get { session.checklist }
-        set { session.checklist = newValue }
-    }
+    var durationMinutes: Int { session.durationMinutes }
+    var canStandUpNow: Bool { phase == .sitting || phase == .paused }
 
-    var durationMinutes: Int {
-        get { session.durationMinutes }
+    func isChecked(_ i: Int) -> Bool { session.checked.contains(i) }
+    func toggleCheck(_ i: Int) { session.toggleCheck(i) }
+
+    /// กฎการนั่ง: แก้ที่นี่ = ส่งเข้า SitSession และบันทึก
+    var rules: SitRules {
+        get { session.rules }
         set {
-            send(.setDuration(minutes: newValue))
-            defaults?.set(session.durationMinutes, forKey: Pref.duration)
+            send(.setRules(newValue))
+            defaults?.set(newValue.sitMinutes, forKey: Pref.duration)
+            defaults?.set(newValue.repeatMinutes, forKey: Pref.repeatMinutes)
+            defaults?.set(newValue.awayMinutes, forKey: Pref.awayMinutes)
         }
     }
+
+    /// คืนค่าตั้งของการนั่งและเช็กลิสต์เป็นค่าเริ่มต้น
+    func restoreDefaults() {
+        rules = .standard
+        checklistItems = SitConfig.defaultChecklist
+        alertSound = true
+    }
+
+    /// ส่งการแจ้งเตือนตัวอย่าง (ปุ่มในหน้าตั้งค่า)
+    func testAlert() { alerter.alert(minutes: durationMinutes, checklist: checklistItems, sound: alertSound) }
 
     // MARK: การกระทำของผู้ใช้
 
@@ -58,6 +109,7 @@ final class SitTimer: ObservableObject {
     func acknowledge() { send(.acknowledge) }
     func togglePause() { send(.togglePause) }
     func reset() { send(.reset) }
+    func standUpNow() { send(.standUpNow) }
 
     // MARK: เริ่มทำงาน
 
@@ -69,7 +121,7 @@ final class SitTimer: ObservableObject {
         alerter.start()
         presence.onReturn = { [weak self] seconds in self?.send(.returned(after: seconds)) }
         presence.start()
-        hotKey = GlobalHotKey { [weak self] in self?.backToSeat() }
+        updateHotKey()
 
         // tick ให้ตรงขอบวินาที นาฬิกาจะได้เปลี่ยนพร้อมนาฬิการะบบ
         let first = Date(timeIntervalSince1970: ceil(Date().timeIntervalSince1970))
@@ -80,6 +132,14 @@ final class SitTimer: ObservableObject {
         t.tolerance = 0.03
         RunLoop.main.add(t, forMode: .common)
         ticker = t
+    }
+
+    private func updateHotKey() {
+        if hotKeyEnabled, hotKey == nil {
+            hotKey = GlobalHotKey { [weak self] in self?.backToSeat() }
+        } else if !hotKeyEnabled {
+            hotKey = nil
+        }
     }
 
     /// บันทึกสถิติก่อนปิดแอป
@@ -94,7 +154,7 @@ final class SitTimer: ObservableObject {
 
     private func perform(_ effect: SitEffect, at current: Date) {
         switch effect {
-        case .alert:              alerter.alert(minutes: session.durationMinutes)
+        case .alert:              alerter.alert(minutes: session.durationMinutes, checklist: checklistItems, sound: alertSound)
         case .requestAttention:   NSApp.requestUserAttention(.informationalRequest)
         case .clearNotifications: alerter.clear()
         case .breakCounted:       stats.countBreak(at: current)
