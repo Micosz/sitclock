@@ -217,5 +217,79 @@ do {
     check(b.sitting == 5, "ปฏิทินพุทธใช้คีย์วันเดียวกับแบบสากล")
 }
 
+
+// MARK: RoomState / Rewards
+
+do {
+    var r = RoomState()
+    check(r.coins == RoomState.startingCoins, "เริ่มต้นมีเหรียญ")
+    check(r.viewID == "view.city" && r.equipped(.wall)?.id == "wall.white" && r.equipped(.floor)?.id == "floor.oak", "ห้องเปล่าเริ่มต้น")
+    check(r.equipped(.leftFurniture) == nil, "ยังไม่มีเฟอร์นิเจอร์")
+    check(r.buy("view.space") == .notEnoughCoins && r.coins == 50, "เหรียญไม่พอซื้อไม่ได้")
+    check(r.buy("left.sofa") == .notEnoughCoins, "โซฟา 80 ซื้อไม่ได้ตอนมี 50")
+    check(r.buy("sill.pot") == .bought && r.coins == 35 && r.equipped(.sill)?.id == "sill.pot", "ซื้อแล้ววางให้เลย")
+    check(r.buy("sill.pot") == .alreadyOwned && r.coins == 35, "ซื้อซ้ำไม่เสียเหรียญ")
+    check(r.buy("nope") == .unknownItem, "ของที่ไม่มีในร้าน")
+    check(!r.equip("left.sofa"), "วางของที่ยังไม่มีไม่ได้")
+    r.earn(115)
+    check(r.coins == 150 && r.totalEarned == 115, "ได้เหรียญ")
+    _ = r.buy("view.beach")
+    check(r.viewID == "view.beach" && r.coins == 0, "ซื้อห้องใหม่ = เปลี่ยนวิว")
+    check(r.equip("view.city") && r.viewID == "view.city", "กลับไปห้องเดิมได้ฟรี")
+    r.clear(.sill)
+    check(r.equipped(.sill) == nil, "เก็บของออกได้")
+    r.clear(.wall)
+    check(r.equipped(.wall) != nil, "ผนังเก็บออกไม่ได้")
+    let data = try! JSONEncoder().encode(r)
+    check(try! JSONDecoder().decode(RoomState.self, from: data) == r, "บันทึกแล้วโหลดกลับได้เหมือนเดิม")
+}
+
+do {
+    let ids = RoomCatalog.items.map(\.id)
+    check(Set(ids).count == ids.count, "รหัสของในร้านไม่ซ้ำ")
+    check(RoomCatalog.items.count >= 70, "ของในร้านเยอะพอ (\(RoomCatalog.items.count) ชิ้น)")
+    check(RoomCatalog.items(in: .view).count >= 12, "มีห้อง/วิวอย่างน้อย 12")
+    check(RoomSlot.allCases.allSatisfy { !RoomCatalog.items(in: $0).isEmpty }, "ทุกตำแหน่งมีของให้ซื้อ")
+}
+
+do {
+    check(Rewards.forBreak(checklistDone: false) == 10 && Rewards.forBreak(checklistDone: true) == 15, "เหรียญจากการลุก")
+    var w = Rewards()
+    check(w.addSitting(9 * 60) == 0, "นั่ง 9 นาทียังไม่ได้เหรียญ")
+    check(w.addSitting(2 * 60) == 1, "ครบ 10 นาทีได้ 1 เหรียญ (เก็บเศษ)")
+    check(w.addSitting(19 * 60) == 2, "สะสมต่อจากเศษ")
+}
+
+// MARK: Chatter
+
+do {
+    var c = Chatter(seed: 42)
+    var seen = Set<String>()
+    var repeatsNear = false
+    var last: [String] = []
+    for i in 0..<300 {
+        let phase: SitPhase = [.sitting, .sitting, .sitting, .paused, .standUp, .onBreak][i % 6]
+        let line = c.line(for: ChatContext(phase: phase, hour: i % 24, viewID: RoomCatalog.items(in: .view)[i % 12].id,
+                                           sittingMinutes: 17, breaksToday: 3))
+        if last.contains(line) { repeatsNear = true }
+        last.append(line); if last.count > 20 { last.removeFirst() }
+        seen.insert(line)
+        if line.contains("{") || line.isEmpty { repeatsNear = true }
+    }
+    check(!repeatsNear, "ไม่พูดซ้ำ 20 ประโยคล่าสุด และเติมช่องว่างครบ")
+    check(seen.count > 180, "300 ครั้ง (ทุกสถานะ) ได้ประโยคไม่ซ้ำเกิน 180 (\(seen.count))")
+    var sc = Chatter(seed: 99)
+    let sittingLines = Set((0..<300).map { i in sc.line(for: ChatContext(phase: .sitting, hour: i % 24, sittingMinutes: i % 40)) })
+    check(sittingLines.count > 250, "ตอนนั่ง 300 ครั้งได้ไม่ซ้ำเกิน 250 (\(sittingLines.count))")
+    check(Chatter.approximateVariety > 2000, "ประโยคที่เป็นไปได้เกิน 2000 แบบ (\(Chatter.approximateVariety))")
+
+    var a = Chatter(seed: 7), b = Chatter(seed: 7)
+    let ctx = ChatContext(phase: .sitting, hour: 9)
+    check(a.line(for: ctx) == b.line(for: ctx), "seed เดียวกันได้ผลเหมือนกัน")
+    var d = Chatter(seed: 1)
+    let standLines = (0..<30).map { _ in d.line(for: ChatContext(phase: .standUp, hour: 10)) }
+    check(standLines.allSatisfy { !$0.contains("นั่งมา") }, "ตอนถึงเวลาลุกไม่พูดเรื่องนั่งต่อ")
+}
+
 print(failures == 0 ? "✅ ผ่านทั้งหมด \(count) ข้อ" : "❌ ไม่ผ่าน \(failures)/\(count) ข้อ")
 exit(failures == 0 ? 0 : 1)
