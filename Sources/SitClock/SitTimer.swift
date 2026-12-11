@@ -226,13 +226,14 @@ final class SitTimer: ObservableObject {
 
     static func preview(_ phase: SitPhase, remaining: TimeInterval = 17 * 60 + 24,
                         breaks: Int = 3, sitting: TimeInterval = 2 * 3600 + 10 * 60,
-                        at date: Date) -> SitTimer {
+                        room: RoomState? = nil, at date: Date) -> SitTimer {
         let t = SitTimer(defaults: nil, now: date)
         t.session = .snapshot(phase, remaining: remaining, at: date)
         t.stats = .sample(breaks: breaks, sitting: sitting, at: date)
-        var c = Chatter(seed: 3)
+        if let room { t.room = room }
+        var c = Chatter(seed: UInt64(date.timeIntervalSinceReferenceDate))
         let hour = Calendar(identifier: .gregorian).component(.hour, from: date)
-        t.roommateLine = c.line(for: ChatContext(phase: phase, hour: hour, sittingMinutes: 22, breaksToday: breaks))
+        t.roommateLine = c.line(for: ChatContext(phase: phase, hour: hour, viewID: t.room.viewID, sittingMinutes: 22, breaksToday: breaks))
         return t
     }
 }
