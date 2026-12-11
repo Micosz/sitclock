@@ -26,7 +26,7 @@ enum PreviewRenderer {
             Shot(name: "break-dusk", phase: .onBreak, theme: "dusk"),
             Shot(name: "sitting-paper", phase: .sitting, theme: "paper", remaining: 6 * 60 + 40),
             Shot(name: "sitting-forest", phase: .sitting, theme: "forest"),
-            Shot(name: "style-neon-ocean", phase: .sitting, theme: "ocean", style: "neon"),
+            Shot(name: "style-neon-ocean", phase: .sitting, theme: "ocean", style: "neon", controls: true),
             Shot(name: "style-digital-graphite", phase: .sitting, theme: "graphite", style: "digital", remaining: 6 * 60 + 40),
             Shot(name: "style-classic-sakura", phase: .sitting, theme: "sakura", style: "classic"),
             Shot(name: "style-bold-mono", phase: .sitting, theme: "mono", style: "bold"),

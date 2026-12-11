@@ -6,6 +6,7 @@ import SitCore
 
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
+    @Environment(\.openSettings) private var openSettings
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.showSeconds) private var showSeconds = true
@@ -58,29 +59,22 @@ struct ClockView: View {
                     Spacer().frame(height: (sit.isAlerting ? 12 : 40) * s) // เว้นที่ให้แถบปุ่ม
                 }
                 .padding(.horizontal, 32 * s)
-
-                VStack {
-                    Spacer()
-                    controlBar(s)
-                        .opacity(controlsVisible ? 1 : 0)
-                        .offset(y: controlsVisible ? 0 : 10)
-                        .allowsHitTesting(controlsVisible)
-                }
-                .padding(.bottom, 16 * s)
-
-                // ปุ่มตั้งค่ามุมขวาบน เห็นตลอด (จางลงตอนไม่ได้ขยับเมาส์)
-                VStack {
-                    HStack {
-                        Spacer()
-                        settingsButton(s)
-                            .opacity(controlsVisible ? 0.9 : 0.35)
-                    }
-                    Spacer()
-                }
-                .padding(.top, 12 * s)
-                .padding(.trailing, 14 * s)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .overlay(alignment: .bottom) {
+                controlBar(s)
+                    .opacity(controlsVisible ? 1 : 0)
+                    .offset(y: controlsVisible ? 0 : 10)
+                    .allowsHitTesting(controlsVisible)
+                    .padding(.bottom, 16 * s)
+            }
+            // ปุ่มตั้งค่ามุมขวาบน เห็นตลอด (จางลงตอนไม่ได้ขยับเมาส์)
+            .overlay(alignment: .topTrailing) {
+                settingsButton(s)
+                    .opacity(controlsVisible ? 0.95 : 0.45)
+                    .padding(.top, 12 * s)
+                    .padding(.trailing, 14 * s)
+            }
         }
         .ignoresSafeArea()
         .frame(minWidth: 400, minHeight: 260)
@@ -328,7 +322,7 @@ struct ClockView: View {
     }
 
     private func settingsButton(_ s: CGFloat) -> some View {
-        SettingsLink {
+        Button { openSettings() } label: {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 15 * s, weight: .medium))
                 .frame(width: 34 * s, height: 34 * s)
