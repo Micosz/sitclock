@@ -1,0 +1,20 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build SitClock.app
+        run: ./scripts/build.sh
+      - name: Zip app
+        run: cd build && ditto -c -k --keepParent SitClock.app SitClock.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SitClock
+          path: build/SitClock.zip

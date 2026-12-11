@@ -1,0 +1,109 @@
+<p align="center">
+  <img src="docs/icon.png" width="128" alt="SitClock icon">
+</p>
+
+<h1 align="center">SitClock</h1>
+
+<p align="center">
+  นาฬิกาตั้งโต๊ะบน Mac ที่คอยเตือนให้ลุกจากเก้าอี้<br>
+  <sub>A desk clock for macOS that reminds you to stand up and move.</sub>
+</p>
+
+<p align="center">
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-111?logo=apple">
+  <img alt="Swift" src="https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white">
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-5EEAD4">
+</p>
+
+<p align="center">
+  <img src="docs/sitting-midnight.png" width="760" alt="SitClock">
+</p>
+
+เปิดทิ้งไว้ข้างจอเป็นนาฬิกาตัวใหญ่ ใต้นาฬิกามีหลอดบอกว่านั่งมานานแค่ไหนแล้ว พอครบเวลา หน้าจอจะเปลี่ยนเป็นสีอุ่น พร้อมส่ง notification ให้ลุกไปยืดเส้นยืดสาย
+
+## ฟีเจอร์
+
+- 🕰 **นาฬิกาตัวใหญ่** อ่านง่ายจากระยะไกล ย่อขยายหน้าต่างหรือเปิดเต็มจอได้ ทุกอย่างปรับขนาดตามหน้าต่าง
+- 🪑 **นับเวลานั่ง** รอบละ 25 / 30 / 40 / 50 นาที (ค่าเริ่มต้น 40) แอปจำค่าที่เลือกไว้ หลอดเวลาเปลี่ยนสีเมื่อใกล้ครบ
+- 🚶 **เตือนให้ลุก** ด้วย notification พร้อมเสียง และเตือนซ้ำทุก 5 นาทีจนกว่าจะกดรับทราบ
+- ✅ **เช็กลิสต์ตอนพัก**: ยืดตัว · บีบสะบัก 10 ครั้ง · เดิน 3–5 นาที
+- ⌨️ **คีย์ลัด ⌃⌥S** กด "กลับมานั่งแล้ว" ได้จากทุกแอป ไม่ต้องขอสิทธิ์ Accessibility
+- 💤 **รู้ว่าลุกไปแล้วจริง** ถ้า Mac sleep, จอดับ หรือล็อกจอเกิน 5 นาที จะนับเป็นการลุกหนึ่งครั้งและเริ่มรอบใหม่ให้เอง
+- 📊 **สถิติวันนี้** ลุกไปกี่ครั้ง นั่งรวมกี่ชั่วโมง
+- 🎨 **5 ธีม**: Midnight · Paper · Forest · Dusk · Mono
+- 📌 **ลอยเหนือหน้าต่างอื่นได้** และมีตัวนับบน menu bar ปิดหน้าต่างไปแล้วก็ยังเตือนอยู่
+
+## หน้าตา
+
+| ถึงเวลาลุก | กำลังพัก |
+|---|---|
+| ![Stand up](docs/standup-midnight.png) | ![On break](docs/break-dusk.png) |
+| **Paper** (ใกล้ครบเวลา) | **Forest** |
+| ![Paper](docs/sitting-paper.png) | ![Forest](docs/sitting-forest.png) |
+
+## ติดตั้ง
+
+ต้องมี macOS 14 ขึ้นไป และ Xcode Command Line Tools (ไม่ต้องลง Xcode ตัวเต็ม)
+
+```bash
+xcode-select --install          # ข้ามได้ถ้ามีแล้ว
+git clone https://github.com/Micosz/sitclock.git
+cd sitclock
+./scripts/install.sh
+```
+
+สคริปต์จะ build แอปไปไว้ที่ `/Applications/SitClock.app` และตั้งให้เปิดเองทุกครั้งที่ login ครั้งแรก macOS จะถามเรื่อง notification ให้กด **Allow**
+
+> ถ้าแค่อยากลองโดยไม่ติดตั้ง: `./scripts/build.sh && open build/SitClock.app`
+
+### ถอนการติดตั้ง / ปิดการเปิดอัตโนมัติ
+
+```bash
+./scripts/uninstall.sh
+```
+
+ถ้าแค่ไม่อยากให้เปิดตอน login แต่ยังเก็บแอปไว้:
+
+```bash
+launchctl bootout gui/$(id -u)/io.github.micosz.sitclock
+rm ~/Library/LaunchAgents/io.github.micosz.sitclock.plist
+```
+
+## วิธีใช้
+
+ขยับเมาส์บนหน้าต่าง แถบปุ่มจะโผล่ขึ้นมาด้านล่าง แล้วหายไปเองเมื่อเลิกขยับ
+
+| ปุ่ม / คีย์ | ทำอะไร |
+|---|---|
+| 🪑 · **⌃⌥S** | กลับมานั่งแล้ว เริ่มนับรอบใหม่ (กดได้จากทุกแอป) |
+| ⏸ · **⌘P** | พักชั่วคราว / ทำต่อ |
+| ↺ · **⌘R** | รีเซ็ตเป็นเวลาเต็มแล้วหยุดรอไว้ |
+| 📌 | ลอยอยู่เหนือหน้าต่างอื่น |
+| ⤢ | เต็มจอ |
+| ⚙︎ | ตั้งค่า: ระยะเวลา, ธีม, แสดงวินาที, 12/24 ชั่วโมง |
+
+ตอนถึงเวลาลุก กด **รับทราบ ✋** เพื่อหยุดเตือนซ้ำและเริ่มนับเวลาพัก กลับมาแล้วกด **กลับมานั่งแล้ว** (หรือ ⌃⌥S) ปุ่มทั้งสองกดได้จาก notification ด้วย
+
+## โครงสร้างโปรเจกต์
+
+```
+Sources/SitClock/
+  SitClockApp.swift      จุดเริ่มแอป, หน้าต่าง, เมนูบน menu bar
+  SitTimer.swift         ตัวจับเวลา, สถิติ, คีย์ลัด, ตรวจจับ sleep/ล็อกจอ, notification
+  ClockView.swift        หน้าจอหลัก
+  Components.swift       ปุ่ม, หลอดเวลา, หน้าตั้งค่า, ตัวปรับหน้าต่าง
+  Theme.swift            ชุดสี
+  PreviewRenderer.swift  เรนเดอร์ภาพหน้าจอใน docs/
+scripts/
+  build.sh · install.sh · uninstall.sh · make_icon.sh
+```
+
+เปิดใน Xcode ได้ด้วย `open Package.swift` ส่วนภาพหน้าจอใน `docs/` สร้างใหม่ได้ด้วยคำสั่งนี้:
+
+```bash
+./scripts/build.sh && build/SitClock.app/Contents/MacOS/SitClock --render-preview docs
+```
+
+## License
+
+[MIT](LICENSE)
