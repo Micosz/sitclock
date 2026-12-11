@@ -10,6 +10,7 @@ enum PreviewRenderer {
         let name: String
         let phase: SitPhase
         let theme: String
+        var style = "minimal"
         var remaining: TimeInterval = 17 * 60 + 24
         var controls = false
     }
@@ -25,6 +26,11 @@ enum PreviewRenderer {
             Shot(name: "break-dusk", phase: .onBreak, theme: "dusk"),
             Shot(name: "sitting-paper", phase: .sitting, theme: "paper", remaining: 6 * 60 + 40),
             Shot(name: "sitting-forest", phase: .sitting, theme: "forest"),
+            Shot(name: "style-neon-ocean", phase: .sitting, theme: "ocean", style: "neon"),
+            Shot(name: "style-digital-graphite", phase: .sitting, theme: "graphite", style: "digital", remaining: 6 * 60 + 40),
+            Shot(name: "style-classic-sakura", phase: .sitting, theme: "sakura", style: "classic"),
+            Shot(name: "style-bold-mono", phase: .sitting, theme: "mono", style: "bold"),
+            Shot(name: "style-gradient-dusk", phase: .standUp, theme: "dusk", style: "gradient"),
         ]
 
         let dir = URL(fileURLWithPath: outputDir, isDirectory: true)
@@ -32,7 +38,8 @@ enum PreviewRenderer {
 
         for shot in shots {
             let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, at: date)
-            let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme))
+            let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme),
+                                 styleOverride: ClockStyle.named(shot.style))
                 .environmentObject(timer)
                 .frame(width: 760, height: 460)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

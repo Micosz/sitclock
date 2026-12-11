@@ -7,6 +7,7 @@ import SitCore
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.showSeconds) private var showSeconds = true
     @AppStorage(Pref.use24h) private var use24h = true
     @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
@@ -15,11 +16,13 @@ struct ClockView: View {
     var forceControls = false
     /// ใช้ธีมนี้แทนค่าที่ผู้ใช้ตั้งไว้ (ใช้ตอนเรนเดอร์ภาพพรีวิว)
     var themeOverride: Theme? = nil
+    var styleOverride: ClockStyle? = nil
 
     // สถานะของหน้าจอ (ใช้ ObservableObject แทน @State เพื่อให้ build ได้ด้วย Command Line Tools อย่างเดียว)
     @StateObject private var ui = ClockUIState()
 
     private var theme: Theme { themeOverride ?? Theme.named(themeID) }
+    private var style: ClockStyle { styleOverride ?? ClockStyle.named(styleID) }
 
     // แถบปุ่มจะโผล่เมื่อขยับเมาส์ และหายไปเองใน 3 วินาที
     private var controlsVisible: Bool {
@@ -64,6 +67,18 @@ struct ClockView: View {
                         .allowsHitTesting(controlsVisible)
                 }
                 .padding(.bottom, 16 * s)
+
+                // ปุ่มตั้งค่ามุมขวาบน เห็นตลอด (จางลงตอนไม่ได้ขยับเมาส์)
+                VStack {
+                    HStack {
+                        Spacer()
+                        settingsButton(s)
+                            .opacity(controlsVisible ? 0.9 : 0.35)
+                    }
+                    Spacer()
+                }
+                .padding(.top, 12 * s)
+                .padding(.trailing, 14 * s)
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
@@ -73,6 +88,7 @@ struct ClockView: View {
         .preferredColorScheme(theme.isDark ? .dark : .light)
         .animation(.easeInOut(duration: 0.6), value: sit.isAlerting)
         .animation(.easeInOut(duration: 0.6), value: themeID)
+        .animation(.easeInOut(duration: 0.4), value: styleID)
         .animation(.easeOut(duration: 0.25), value: controlsVisible)
         .onContinuousHover { phase in
             switch phase {
@@ -120,13 +136,17 @@ struct ClockView: View {
         let colonOn = (c.second ?? 0) % 2 == 0
 
         // ตอนแผงเตือนขึ้น ย่อนาฬิกาลงให้มีที่ว่าง
-        let k: CGFloat = sit.isAlerting ? 0.68 : 1
+        let k: CGFloat = (sit.isAlerting ? 0.68 : 1) * style.size
+        let ink = style.fill(theme: theme, status: statusColor)
 
         return HStack(alignment: .firstTextBaseline, spacing: 12 * s * k) {
             (Text(hh)
-             + Text(":").foregroundStyle(theme.text.opacity(colonOn ? 0.85 : 0.25))
+             + Text(":").foregroundStyle(ink.opacity(colonOn ? 0.85 : 0.25))
              + Text(mm))
-                .font(.system(size: 172 * s * k, weight: .thin, design: .rounded))
+                .font(.system(size: 172 * s * k, weight: style.weight, design: style.design))
+                .foregroundStyle(ink)
+                .shadow(color: style.glow ? statusColor.opacity(0.75) : .clear, radius: 22 * s)
+                .shadow(color: style.glow ? statusColor.opacity(0.35) : .clear, radius: 6 * s)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.snappy, value: mm)
@@ -135,13 +155,13 @@ struct ClockView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if showSeconds {
                         Text(ss)
-                            .font(.system(size: 46 * s * k, weight: .light, design: .rounded))
+                            .font(.system(size: 46 * s * k, weight: style.secondsWeight, design: style.design))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .animation(.snappy, value: ss)
                     }
                     if !use24h {
-                        Text(ampm).font(.system(size: 18 * s * k, weight: .semibold, design: .rounded))
+                        Text(ampm).font(.system(size: 18 * s * k, weight: .semibold, design: style.design))
                     }
                 }
                 .foregroundStyle(theme.secondary)
@@ -305,13 +325,19 @@ struct ClockView: View {
         IconButton(icon: "arrow.up.left.and.arrow.down.right", help: "เต็มจอ", scale: s) {
             NSApp.keyWindow?.toggleFullScreen(nil)
         }
+    }
+
+    private func settingsButton(_ s: CGFloat) -> some View {
         SettingsLink {
-            Image(systemName: "slider.horizontal.3")
-                .font(.system(size: 14 * s, weight: .medium))
-                .frame(width: 34 * s, height: 30 * s)
-                .contentShape(Capsule())
+            Image(systemName: "gearshape.fill")
+                .font(.system(size: 15 * s, weight: .medium))
+                .frame(width: 34 * s, height: 34 * s)
+                .background(Circle().fill(theme.isDark ? Color.black.opacity(0.3) : Color.white.opacity(0.6)))
+                .overlay(Circle().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .foregroundStyle(theme.text)
         .help("ตั้งค่า (⌘,)")
     }
 
