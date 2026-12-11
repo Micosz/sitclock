@@ -7,6 +7,7 @@ import SitCore
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.petEnabled) private var petEnabled = false
@@ -83,7 +84,10 @@ struct ClockView: View {
             }
             // ปุ่มตั้งค่ามุมขวาบน เห็นตลอด (จางลงตอนไม่ได้ขยับเมาส์)
             .overlay(alignment: .topTrailing) {
-                settingsButton(s)
+                HStack(spacing: 8 * s) {
+                    roomButton(s)
+                    settingsButton(s)
+                }
                     .opacity(controlsVisible ? 0.95 : 0.45)
                     .padding(.top, 12 * s)
                     .padding(.trailing, 14 * s)
@@ -372,6 +376,29 @@ struct ClockView: View {
         IconButton(icon: "arrow.up.left.and.arrow.down.right", help: "เต็มจอ", scale: s) {
             NSApp.keyWindow?.toggleFullScreen(nil)
         }
+    }
+
+    /// ปุ่มไปห้อง พร้อมจำนวนเหรียญ
+    private func roomButton(_ s: CGFloat) -> some View {
+        Button { openWindow(id: "room") } label: {
+            HStack(spacing: 5 * s) {
+                Image(systemName: "house.fill")
+                Text("\(sit.room.coins)").monospacedDigit()
+                Text("🪙").font(.system(size: 11 * s))
+                if let r = sit.lastReward, sit.now.timeIntervalSince(r.at) < 6 {
+                    Text("+\(r.amount)").foregroundStyle(.green)
+                }
+            }
+            .font(.system(size: 13 * s, weight: .semibold, design: .rounded))
+            .padding(.horizontal, 12 * s)
+            .frame(height: 34 * s)
+            .background(Capsule().fill(theme.isDark ? Color.black.opacity(0.3) : Color.white.opacity(0.6)))
+            .overlay(Capsule().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.text)
+        .help("ห้องของฉัน (⌘E)")
     }
 
     private func settingsButton(_ s: CGFloat) -> some View {
