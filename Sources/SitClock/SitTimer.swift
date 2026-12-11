@@ -12,6 +12,12 @@ final class SitTimer: ObservableObject {
     @Published private(set) var stats: DailyStats
     @Published private(set) var now: Date
 
+    // เกมแต่งห้อง + เพื่อนร่วมห้อง
+    @Published private(set) var room: RoomState
+    @Published private(set) var roommateLine: String = ""
+    /// เหรียญที่เพิ่งได้ (โชว์ +10 แป๊บนึง)
+    @Published private(set) var lastReward: (amount: Int, at: Date)? = nil
+
     // ค่าตั้งที่ปรับได้ในหน้าตั้งค่า (บันทึกทันทีที่เปลี่ยน)
     @Published var checklistItems: [String] {
         didSet { defaults?.set(checklistItems, forKey: Pref.checklist) }
@@ -43,12 +49,16 @@ final class SitTimer: ObservableObject {
     private var hotKey: GlobalHotKey?
     private var ticker: Timer?
     private var restoringLogin = false
+    private var rewards = Rewards()
+    private var chatter = Chatter()
+    private var nextLineAt = Date.distantPast
 
     init(defaults: UserDefaults? = .standard, now: Date = Date()) {
         self.defaults = defaults
         self.now = now
         session = SitSession(rules: Self.loadRules(defaults), now: now)
         stats = DailyStats(store: defaults, now: now)
+        room = defaults?.data(forKey: Pref.room).flatMap { try? JSONDecoder().decode(RoomState.self, from: $0) } ?? RoomState()
         checklistItems = defaults?.stringArray(forKey: Pref.checklist) ?? SitConfig.defaultChecklist
         alertSound = defaults?.object(forKey: Pref.alertSound) as? Bool ?? true
         hotKeyEnabled = defaults?.object(forKey: Pref.hotKey) as? Bool ?? true
@@ -100,6 +110,42 @@ final class SitTimer: ObservableObject {
         alertSound = true
     }
 
+    // MARK: เกมแต่งห้อง
+
+    @discardableResult
+    func buy(_ id: String) -> RoomState.BuyResult {
+        let r = room.buy(id)
+        if r == .bought { saveRoom() }
+        return r
+    }
+
+    func equip(_ id: String) { if room.equip(id) { saveRoom() } }
+    func clearSlot(_ slot: RoomSlot) { room.clear(slot); saveRoom() }
+
+    private func earn(_ coins: Int, at date: Date) {
+        guard coins > 0 else { return }
+        room.earn(coins)
+        lastReward = (coins, date)
+        saveRoom()
+    }
+
+    private func saveRoom() {
+        if let data = try? JSONEncoder().encode(room) { defaults?.set(data, forKey: Pref.room) }
+    }
+
+    /// เพื่อนร่วมห้องพูดประโยคใหม่ทุก 25–45 วินาที หรือทันทีเมื่อสถานะเปลี่ยน
+    private func updateChatter(at date: Date, phaseChanged: Bool) {
+        guard phaseChanged || date >= nextLineAt else { return }
+        let hour = Calendar.current.component(.hour, from: date)
+        let ctx = ChatContext(phase: session.phase, hour: hour, viewID: room.viewID,
+                              sittingMinutes: Int(session.sittingElapsed(at: date) / 60), breaksToday: stats.breaks)
+        roommateLine = chatter.line(for: ctx)
+        nextLineAt = date.addingTimeInterval(TimeInterval(Int.random(in: 25...45)))
+    }
+
+    /// ให้พูดประโยคใหม่ทันที (กดที่ตัวละคร)
+    func pokeRoommate() { nextLineAt = .distantPast; updateChatter(at: Date(), phaseChanged: false) }
+
     /// ส่งการแจ้งเตือนตัวอย่าง (ปุ่มในหน้าตั้งค่า)
     func testAlert() { alerter.alert(minutes: durationMinutes, checklist: checklistItems, sound: alertSound) }
 
@@ -149,7 +195,17 @@ final class SitTimer: ObservableObject {
         let current = Date()
         now = current
         stats.rollOver(at: current)
+        // เช็กลิสต์ครบไหม ต้องดูก่อนเริ่มรอบใหม่ (รอบใหม่จะล้างเช็กลิสต์)
+        checklistDoneAtBreak = event == .backToSeat && checklistComplete
+        let before = session.phase
         for effect in session.handle(event, at: current) { perform(effect, at: current) }
+        updateChatter(at: current, phaseChanged: session.phase != before)
+    }
+
+    private var checklistDoneAtBreak = false
+    private var checklistComplete: Bool {
+        let items = checklistItems.indices.filter { !checklistItems[$0].trimmingCharacters(in: .whitespaces).isEmpty }
+        return !items.isEmpty && items.allSatisfy { session.checked.contains($0) }
     }
 
     private func perform(_ effect: SitEffect, at current: Date) {
@@ -157,8 +213,12 @@ final class SitTimer: ObservableObject {
         case .alert:              alerter.alert(minutes: session.durationMinutes, checklist: checklistItems, sound: alertSound)
         case .requestAttention:   NSApp.requestUserAttention(.informationalRequest)
         case .clearNotifications: alerter.clear()
-        case .breakCounted:       stats.countBreak(at: current)
-        case .sat(let seconds):   stats.addSitting(seconds, at: current)
+        case .breakCounted:
+            stats.countBreak(at: current)
+            earn(Rewards.forBreak(checklistDone: checklistDoneAtBreak), at: current)
+        case .sat(let seconds):
+            stats.addSitting(seconds, at: current)
+            earn(rewards.addSitting(seconds), at: current)
         }
     }
 
@@ -170,6 +230,9 @@ final class SitTimer: ObservableObject {
         let t = SitTimer(defaults: nil, now: date)
         t.session = .snapshot(phase, remaining: remaining, at: date)
         t.stats = .sample(breaks: breaks, sitting: sitting, at: date)
+        var c = Chatter(seed: 3)
+        let hour = Calendar(identifier: .gregorian).component(.hour, from: date)
+        t.roommateLine = c.line(for: ChatContext(phase: phase, hour: hour, sittingMinutes: 22, breaksToday: breaks))
         return t
     }
 }
