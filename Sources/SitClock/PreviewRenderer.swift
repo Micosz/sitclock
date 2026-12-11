@@ -11,6 +11,7 @@ enum PreviewRenderer {
         let phase: SitPhase
         let theme: String
         var style = "minimal"
+        var pet: String? = nil
         var remaining: TimeInterval = 17 * 60 + 24
         var controls = false
     }
@@ -31,6 +32,10 @@ enum PreviewRenderer {
             Shot(name: "style-classic-sakura", phase: .sitting, theme: "sakura", style: "classic"),
             Shot(name: "style-bold-mono", phase: .sitting, theme: "mono", style: "bold"),
             Shot(name: "style-gradient-dusk", phase: .standUp, theme: "dusk", style: "gradient"),
+            Shot(name: "country-thailand", phase: .sitting, theme: "thailand", style: "classic", pet: "dog"),
+            Shot(name: "country-japan", phase: .standUp, theme: "japan", style: "bold", pet: "buddy"),
+            Shot(name: "country-korea", phase: .paused, theme: "korea", pet: "cat"),
+            Shot(name: "country-france", phase: .onBreak, theme: "france", style: "neon", pet: "rabbit"),
         ]
 
         let dir = URL(fileURLWithPath: outputDir, isDirectory: true)
@@ -39,7 +44,8 @@ enum PreviewRenderer {
         for shot in shots {
             let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, at: date)
             let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme),
-                                 styleOverride: ClockStyle.named(shot.style))
+                                 styleOverride: ClockStyle.named(shot.style),
+                                 petOverride: shot.pet.map(Pet.named))
                 .environmentObject(timer)
                 .frame(width: 760, height: 460)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
