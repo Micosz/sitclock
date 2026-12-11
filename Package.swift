@@ -6,6 +6,9 @@ let package = Package(
     name: "SitClock",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "SitClock", path: "Sources/SitClock")
+        .target(name: "SitCore", path: "Sources/SitCore"),
+        .executableTarget(name: "SitClock", dependencies: ["SitCore"], path: "Sources/SitClock"),
+        // เทสต์แบบไม่ใช้ macro (รันได้ด้วย Command Line Tools): ./scripts/test.sh หรือ swift run SitCoreChecks
+        .executableTarget(name: "SitCoreChecks", dependencies: ["SitCore"], path: "Tests/SitCoreChecks"),
     ]
 )

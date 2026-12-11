@@ -1,6 +1,7 @@
 // Components — ชิ้นส่วน UI ย่อย ๆ ที่ ClockView ใช้
 
 import SwiftUI
+import SitCore
 
 /// หลอดแสดงเวลานั่ง
 struct ProgressCapsule: View {
@@ -101,10 +102,10 @@ final class HoverState: ObservableObject {
 /// หน้าตั้งค่า (popover)
 struct SettingsPanel: View {
     @EnvironmentObject private var sit: SitTimer
-    @AppStorage("theme") private var themeID = Theme.midnight.id
-    @AppStorage("showSeconds") private var showSeconds = true
-    @AppStorage("use24h") private var use24h = true
-    @AppStorage("alwaysOnTop") private var alwaysOnTop = false
+    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.showSeconds) private var showSeconds = true
+    @AppStorage(Pref.use24h) private var use24h = true
+    @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

@@ -9,8 +9,18 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # ต้องมี Xcode Command Line Tools: xcode-select --install
-swiftc -O -parse-as-library -swift-version 5 \
-  -target "$(uname -m)-apple-macos14.0" \
+TARGET="$(uname -m)-apple-macos14.0"
+LIB="build/lib"
+mkdir -p "$LIB"
+
+# 1) SitCore: กฎการนั่ง + สถิติ (ไม่แตะระบบ ทดสอบได้)
+swiftc -O -parse-as-library -swift-version 5 -target "$TARGET" -module-name SitCore \
+  -emit-library -static -emit-module -emit-module-path "$LIB/SitCore.swiftmodule" \
+  Sources/SitCore/*.swift -o "$LIB/libSitCore.a"
+
+# 2) ตัวแอป
+swiftc -O -parse-as-library -swift-version 5 -target "$TARGET" \
+  -I "$LIB" -L "$LIB" -lSitCore \
   Sources/SitClock/*.swift \
   -o "$APP/Contents/MacOS/SitClock"
 
