@@ -11,6 +11,8 @@ enum Pref {
     static let clockStyle = "clockStyle"
     static let petEnabled = "petEnabled"
     static let pet = "pet"
+    static let room = "roomState"
+    static let roommateTalks = "roommateTalks"
     static let showSeconds = "showSeconds"
     static let use24h = "use24h"
     static let alwaysOnTop = "alwaysOnTop"
