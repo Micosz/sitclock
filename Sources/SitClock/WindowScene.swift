@@ -245,7 +245,7 @@ struct ViewPainter {
         let sea = CGRect(x: 0, y: horizon, width: w, height: h * 0.27)
         gradient(Path(sea), dim(RGB(0.2, 0.55, 0.75)), dim(RGB(0.3, 0.75, 0.8)), from: horizon, to: sea.maxY)
         for i in 0..<5 {
-            let y = horizon + Double(i + 1) * sea.height / 6
+            let y: Double = horizon + Double(i + 1) * Double(sea.height) / 6.0
             let shift = sin(t * 0.8 + Double(i)) * 12
             var p = Path()
             p.move(to: CGPoint(x: 0, y: y))
