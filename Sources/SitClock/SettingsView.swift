@@ -147,6 +147,8 @@ private struct ChecklistSettings: View {
 private struct AppearanceSettings: View {
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
+    @AppStorage(Pref.petEnabled) private var petEnabled = false
+    @AppStorage(Pref.pet) private var petID = Pet.cat.id
     @AppStorage(Pref.showSeconds) private var showSeconds = true
     @AppStorage(Pref.use24h) private var use24h = true
     @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
@@ -163,6 +165,34 @@ private struct AppearanceSettings: View {
                     }
                 }
                 .padding(.vertical, 4)
+            }
+
+            Section {
+                Toggle("แสดงสัตว์เลี้ยงบนนาฬิกา", isOn: $petEnabled)
+                if petEnabled {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                        ForEach(Pet.all) { p in
+                            Button { petID = p.id } label: {
+                                VStack(spacing: 4) {
+                                    PetFigure(pet: p, size: 28).frame(height: 36)
+                                    Text(p.name).font(.caption2)
+                                        .foregroundStyle(petID == p.id ? .primary : .secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(petID == p.id ? Color.accentColor : Color.secondary.opacity(0.25),
+                                                  lineWidth: petID == p.id ? 2.5 : 1))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            } header: {
+                Text("สัตว์เลี้ยง")
+            } footer: {
+                Text("เดินเล่นตอนนั่ง หลับตอนหยุดชั่วคราว และกระโดดเรียกเมื่อถึงเวลาลุก")
             }
 
             Section("พื้นหลัง") { backgroundGrid(Theme.basics) }

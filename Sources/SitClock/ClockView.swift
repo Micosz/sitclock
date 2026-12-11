@@ -9,6 +9,8 @@ struct ClockView: View {
     @Environment(\.openSettings) private var openSettings
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
+    @AppStorage(Pref.petEnabled) private var petEnabled = false
+    @AppStorage(Pref.pet) private var petID = Pet.cat.id
     @AppStorage(Pref.showSeconds) private var showSeconds = true
     @AppStorage(Pref.use24h) private var use24h = true
     @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
@@ -18,6 +20,7 @@ struct ClockView: View {
     /// ใช้ธีมนี้แทนค่าที่ผู้ใช้ตั้งไว้ (ใช้ตอนเรนเดอร์ภาพพรีวิว)
     var themeOverride: Theme? = nil
     var styleOverride: ClockStyle? = nil
+    var petOverride: Pet? = nil
 
     // สถานะของหน้าจอ (ใช้ ObservableObject แทน @State เพื่อให้ build ได้ด้วย Command Line Tools อย่างเดียว)
     @StateObject private var ui = ClockUIState()
@@ -62,6 +65,15 @@ struct ClockView: View {
                 .padding(.horizontal, 32 * s)
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .overlay(alignment: .bottom) { motifBand(s).allowsHitTesting(false) }
+            // สัตว์เลี้ยงเดินอยู่บนพื้นของหน้าต่าง
+            .overlay(alignment: .bottomLeading) {
+                if let pet = petOverride ?? (petEnabled ? Pet.named(petID) : nil) {
+                    PetStage(pet: pet, phase: sit.phase, now: sit.now, theme: theme, scale: s,
+                             width: geo.size.width)
+                        .padding(.bottom, (theme.motif == nil ? 10 : 20) * s)
+                }
+            }
             .overlay(alignment: .bottom) {
                 controlBar(s)
                     .opacity(controlsVisible ? 1 : 0)
@@ -108,33 +120,38 @@ struct ClockView: View {
     @ViewBuilder
     private func motif(_ s: CGFloat) -> some View {
         switch theme.motif {
-        case .stripes(let colors, let weights)?:
-            VStack(spacing: 0) {
-                Spacer()
-                let total = weights.reduce(0, +)
-                ForEach(colors.indices, id: \.self) { i in
-                    colors[i].frame(height: 14 * s * weights[i] / total)
-                }
-            }
-        case .tricolor(let colors)?:
-            VStack(spacing: 0) {
-                Spacer()
-                HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
-                    .frame(height: 8 * s)
-            }
         case .sun(let color)?:
-            Circle().fill(color.opacity(0.13))
+            Circle().fill(color.opacity(0.08))
                 .frame(width: 320 * s, height: 320 * s)
                 .offset(y: -40 * s)
         case .yinYang(let top, let bottom)?:
             Circle()
                 .fill(LinearGradient(stops: [.init(color: top, location: 0.5), .init(color: bottom, location: 0.5)],
                                      startPoint: .top, endPoint: .bottom))
-                .opacity(0.1)
+                .opacity(0.07)
                 .rotationEffect(.degrees(-30))
                 .frame(width: 320 * s, height: 320 * s)
                 .offset(y: -40 * s)
-        case nil:
+        default:
+            EmptyView()
+        }
+    }
+
+    /// แถบธงที่ขอบล่าง (ธีมไทย / ฝรั่งเศส)
+    @ViewBuilder
+    private func motifBand(_ s: CGFloat) -> some View {
+        switch theme.motif {
+        case .stripes(let colors, let weights)?:
+            let total = weights.reduce(0, +)
+            VStack(spacing: 0) {
+                ForEach(colors.indices, id: \.self) { i in
+                    colors[i].frame(height: 14 * s * weights[i] / total)
+                }
+            }
+        case .tricolor(let colors)?:
+            HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
+                .frame(height: 8 * s)
+        default:
             EmptyView()
         }
     }

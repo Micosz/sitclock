@@ -9,6 +9,8 @@ enum Pref {
     static let hotKey = "hotKeyEnabled"
     static let theme = "theme"
     static let clockStyle = "clockStyle"
+    static let petEnabled = "petEnabled"
+    static let pet = "pet"
     static let showSeconds = "showSeconds"
     static let use24h = "use24h"
     static let alwaysOnTop = "alwaysOnTop"
