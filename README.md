@@ -32,7 +32,8 @@
 - 💤 **รู้ว่าลุกไปแล้วจริง** ถ้า Mac sleep, จอดับ หรือล็อกจอนานเกินที่ตั้งไว้ (ค่าเริ่มต้น 5 นาที) จะนับเป็นการลุกหนึ่งครั้งและเริ่มรอบใหม่ให้เอง
 - ⚙️ **ตั้งค่าได้ทุกอย่างในแอป** (⌘,) เวลานั่ง, รอบเตือนซ้ำ, เสียง, เกณฑ์หายไป, เช็กลิสต์, ธีม, คีย์ลัด, เปิดเองตอน login
 - 📊 **สถิติวันนี้** ลุกไปกี่ครั้ง นั่งรวมกี่ชั่วโมง
-- 🎨 **5 ธีม**: Midnight · Paper · Forest · Dusk · Mono
+- 🎨 **เลือกสไตล์นาฬิกากับพื้นหลังแยกกัน**: นาฬิกา 6 แบบ (มินิมอล · ตัวหนา · คลาสสิก · ดิจิทัล · นีออน · ไล่สี) พื้นหลัง 8 แบบ และธีมประเทศ 🇹🇭 🇯🇵 🇰🇷 🇫🇷
+- 🐈 **สัตว์เลี้ยงบนนาฬิกา** (เปิดได้ในตั้งค่า) เดินเล่นตอนนั่ง หลับตอนพัก กระโดดเรียกเมื่อถึงเวลาลุก มีแมว หมา กระต่าย เพนกวิน แฮมสเตอร์ และส้มจี๊ด
 - 📌 **ลอยเหนือหน้าต่างอื่นได้** และมีตัวนับบน menu bar ปิดหน้าต่างไปแล้วก็ยังเตือนอยู่
 
 ## หน้าตา
@@ -42,6 +43,20 @@
 | ![Stand up](docs/standup-midnight.png) | ![On break](docs/break-dusk.png) |
 | **Paper** (ใกล้ครบเวลา) | **Forest** |
 | ![Paper](docs/sitting-paper.png) | ![Forest](docs/sitting-forest.png) |
+
+**สไตล์นาฬิกา**
+
+| นีออน · Ocean | ดิจิทัล · Graphite | คลาสสิก · Sakura |
+|---|---|---|
+| ![Neon](docs/style-neon-ocean.png) | ![Digital](docs/style-digital-graphite.png) | ![Classic](docs/style-classic-sakura.png) |
+| **ตัวหนา · Mono** | **ไล่สี · Dusk** | |
+| ![Bold](docs/style-bold-mono.png) | ![Gradient](docs/style-gradient-dusk.png) | |
+
+**ธีมประเทศ + สัตว์เลี้ยง**
+
+| 🇹🇭 ไทย | 🇯🇵 ญี่ปุ่น | 🇰🇷 เกาหลี | 🇫🇷 ฝรั่งเศส |
+|---|---|---|---|
+| ![Thailand](docs/country-thailand.png) | ![Japan](docs/country-japan.png) | ![Korea](docs/country-korea.png) | ![France](docs/country-france.png) |
 
 ## ติดตั้ง
 
@@ -101,8 +116,10 @@ Sources/SitClock/
   SettingsView.swift     หน้าตั้งค่า (⌘,)
   Prefs.swift            คีย์การตั้งค่า
   ClockView.swift        หน้าจอหลัก
-  Components.swift       ปุ่ม, หลอดเวลา, หน้าตั้งค่า, ตัวปรับหน้าต่าง
-  Theme.swift            ชุดสี
+  Components.swift       ปุ่ม, หลอดเวลา, ตัวปรับหน้าต่าง
+  Theme.swift            พื้นหลังและธีมประเทศ
+  ClockStyle.swift       สไตล์ตัวเลขนาฬิกา
+  Pet.swift              สัตว์เลี้ยงบนนาฬิกา
   PreviewRenderer.swift  เรนเดอร์ภาพหน้าจอใน docs/
 Tests/SitCoreChecks/     เทสต์ของ SitCore
 scripts/
