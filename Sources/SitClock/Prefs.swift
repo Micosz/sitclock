@@ -8,6 +8,7 @@ enum Pref {
     static let alertSound = "alertSound"
     static let hotKey = "hotKeyEnabled"
     static let theme = "theme"
+    static let clockStyle = "clockStyle"
     static let showSeconds = "showSeconds"
     static let use24h = "use24h"
     static let alwaysOnTop = "alwaysOnTop"
