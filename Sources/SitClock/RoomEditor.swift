@@ -37,6 +37,27 @@ struct SlotPicker: View {
 
     private var items: [RoomItem] { RoomCatalog.items(in: slot) }
 
+    /// ช่องนี้มีของที่สลับสถานะได้ไหม (ม่าน ไฟ หน้าต่าง โคมไฟ)
+    private var toggle: RoomToggle? {
+        switch slot {
+        case .curtain: return sit.room.equipped(.curtain) == nil ? nil : .curtain
+        case .ceiling: return sit.room.equipped(.ceiling) == nil ? nil : .ceilingLight
+        case .view: return .window
+        case .cornerLeft, .cornerRight: return sit.room.equipped(slot)?.isFloorLamp == true ? .floorLamp : nil
+        default: return nil
+        }
+    }
+
+    private func toggleLabel(_ t: RoomToggle) -> String {
+        let r = sit.room
+        switch t {
+        case .curtain: return ["open": "ม่าน: เปิด", "half": "ม่าน: ปิดครึ่ง", "closed": "ม่าน: ปิด"][r.curtain.rawValue] ?? ""
+        case .ceilingLight: return r.ceilingLightOn ? "💡 ไฟเปิดอยู่" : "ไฟปิดอยู่"
+        case .window: return r.windowOpen ? "🪟 หน้าต่างเปิด" : "🪟 หน้าต่างปิด"
+        case .floorLamp: return r.floorLampOn ? "💡 โคมเปิดอยู่" : "โคมปิดอยู่"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -44,6 +65,12 @@ struct SlotPicker: View {
                 Text("ลุก 1 ครั้ง = 10 🪙 · เช็กลิสต์ครบ +5 · นั่งทุก 10 นาที +1")
                     .font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 4)
+                if let t = toggle {
+                    Button { withAnimation(.spring(duration: 0.5)) { sit.toggle(t) } } label: {
+                        Text(toggleLabel(t)).font(.system(size: 11, weight: .semibold, design: .rounded)).fixedSize()
+                    }
+                    .buttonStyle(.bordered).controlSize(.small)
+                }
                 Text("🪙 \(sit.room.coins)").font(.system(size: 12, weight: .bold, design: .rounded)).monospacedDigit()
                 Button(action: close) { Image(systemName: "xmark.circle.fill").font(.system(size: 16)) }
                     .buttonStyle(.plain).foregroundStyle(.secondary).help("ปิดแผง")

@@ -391,6 +391,29 @@ do { // เซฟรุ่นเก่า: คืนเหรียญวิว�
     check(again.coins == beach.coins, "โหลดซ้ำไม่คืนเหรียญซ้ำ")
 }
 
+// MARK: ของที่กดเปลี่ยนสถานะได้
+
+do {
+    var r = RoomState()
+    check(r.curtain == .open && r.ceilingLightOn && !r.windowOpen && r.floorLampOn, "ค่าเริ่มต้น: ม่านเปิด ไฟเปิด หน้าต่างปิด โคมเปิด")
+    var seen: [CurtainState] = []
+    for _ in 0..<4 { r.toggle(.curtain); seen.append(r.curtain) }
+    check(seen == [.half, .closed, .open, .half], "ม่านวน เปิด → ปิดครึ่ง → ปิด → เปิด")
+    r.toggle(.ceilingLight); r.toggle(.window); r.toggle(.floorLamp)
+    check(!r.ceilingLightOn && r.windowOpen && !r.floorLampOn, "ไฟ หน้าต่าง โคมไฟ สลับได้")
+    r.toggle(.window)
+    check(!r.windowOpen, "กดอีกทีหน้าต่างปิด")
+    let back = RoomState.load(try! JSONEncoder().encode(r))
+    check(back == r && back.curtain == .half && !back.ceilingLightOn && !back.floorLampOn, "บันทึกแล้วโหลดกลับได้สถานะเดิม")
+    let before = r.equipped
+    check(r.equipped == before && r.coins == RoomState.startingCoins, "สลับสถานะไม่แตะของและเหรียญ")
+    let old = RoomState.load(#"{"version":2,"coins":10,"owned":[],"equipped":{"view":"view.city"}}"#.data(using: .utf8))
+    check(old.curtain == .open && old.ceilingLightOn && !old.windowOpen && old.floorLampOn, "เซฟที่ยังไม่มีสถานะได้ค่าเริ่มต้น")
+    check(RoomToggle.allCases.allSatisfy { !$0.slots.isEmpty }, "ทุกของที่สลับได้มีช่องของมัน")
+    r.earn(200)
+    check(!r.hasFloorLamp && r.buy("floorlamp.arc") == .bought && r.hasFloorLamp, "วางโคมไฟตั้งพื้นแล้วรู้ว่ามี")
+}
+
 // MARK: Chatter
 
 do {

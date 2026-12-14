@@ -21,6 +21,7 @@ enum PreviewRenderer {
         var editing = false
         var slot: RoomSlot? = nil
         var country: String? = nil
+        var toggles: [RoomToggle] = []
     }
 
     static func run(outputDir: String) {
@@ -35,7 +36,14 @@ enum PreviewRenderer {
             Shot(name: "country-\(c.id)", phase: .sitting, theme: Theme.countryID, hour: 15, minute: 10,
                  items: ["sill.pot", "left.sofa", "rug.persian", "lamp.bulb", "table.tea"], country: c.id)
         }
+        let lit = ["left.sofa", "rug.persian", "lamp.bulb", "table.tea", "floorlamp.arc", "curtain.pink"]
         shots += [
+            Shot(name: "toggle-half-open", phase: .sitting, hour: 15, minute: 10, items: lit, toggles: [.curtain, .window]),
+            Shot(name: "toggle-closed", phase: .sitting, hour: 15, minute: 10, items: lit, toggles: [.curtain, .curtain]),
+            Shot(name: "toggle-night-on", phase: .sitting, hour: 22, minute: 10, items: lit),
+            Shot(name: "toggle-night-lamp", phase: .sitting, hour: 22, minute: 10, items: lit, toggles: [.ceilingLight]),
+            Shot(name: "toggle-night-dark", phase: .sitting, hour: 22, minute: 10, items: lit, toggles: [.ceilingLight, .floorLamp]),
+
             Shot(name: "edit-countries", phase: .sitting, theme: Theme.countryID, editing: true, slot: .view, country: "jp"),
             Shot(name: "full-room", phase: .sitting, items: full),
             Shot(name: "full-room-small", phase: .sitting, items: full, size: CGSize(width: 400, height: 260)),
@@ -66,6 +74,7 @@ enum PreviewRenderer {
         room.earn(shot.editing ? 230 : 9999)
         if let c = shot.country { room.chooseCountry(c) }
         for id in shot.items { room.buy(id) }
+        for t in shot.toggles { room.toggle(t) }
         if shot.editing { room.earn(120 - room.coins) }   // ให้เห็นทั้งของที่ซื้อได้และเหรียญไม่พอ
 
         let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, room: room, at: date)

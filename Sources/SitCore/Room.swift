@@ -57,6 +57,34 @@ public enum RoomSlot: String, CaseIterable, Codable, Sendable {
     public var canBeEmpty: Bool { ![.view, .wall, .floor].contains(self) }
 }
 
+/// สถานะม่าน วนตามลำดับ เปิด → ปิดครึ่ง → ปิด → เปิด
+public enum CurtainState: String, Codable, CaseIterable, Sendable {
+    case open, half, closed
+
+    public var next: CurtainState {
+        switch self {
+        case .open: return .half
+        case .half: return .closed
+        case .closed: return .open
+        }
+    }
+}
+
+/// ของในห้องที่คลิกแล้วเปลี่ยนสถานะได้ทันที (ไม่ต้องเข้าโหมดแต่ง)
+public enum RoomToggle: String, CaseIterable, Sendable {
+    case curtain, ceilingLight, window, floorLamp
+
+    /// ช่องที่ของชิ้นนี้อยู่
+    public var slots: [RoomSlot] {
+        switch self {
+        case .curtain: return [.curtain]
+        case .ceilingLight: return [.ceiling]
+        case .window: return [.view]
+        case .floorLamp: return [.cornerLeft, .cornerRight]
+        }
+    }
+}
+
 public struct RoomItem: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
@@ -69,6 +97,9 @@ public struct RoomItem: Identifiable, Equatable, Sendable {
     public init(_ id: String, _ name: String, _ slot: RoomSlot, _ price: Int, _ emoji: String? = nil, country: String? = nil) {
         self.id = id; self.name = name; self.slot = slot; self.price = price; self.emoji = emoji; self.country = country
     }
+
+    /// โคมไฟตั้งพื้น (คลิกเปิด/ปิดได้)
+    public var isFloorLamp: Bool { id.hasPrefix("floorlamp.") }
 }
 
 public enum RoomCatalog {
@@ -182,6 +213,7 @@ public enum RoomCatalog {
         .init("left.chair", "เก้าอี้ไม้", .cornerLeft, 30, "🪑"),
         .init("left.books", "กองหนังสือ", .cornerLeft, 60, "📚"),
         .init("left.bear", "หมีตัวใหญ่", .cornerLeft, 70, "🧸"),
+        .init("floorlamp.arc", "โคมไฟตั้งพื้นโค้ง", .cornerLeft, 60),
     ]
     static let cornerRight: [RoomItem] = [
         .init("right.basket", "ตะกร้าผ้า", .cornerRight, 15, "🧺"),
@@ -189,6 +221,7 @@ public enum RoomCatalog {
         .init("cornerr.cactus", "กระบองเพชรใหญ่", .cornerRight, 30, "🌵"),
         .init("right.plant", "ต้นไม้ใหญ่", .cornerRight, 40, "🪴"),
         .init("right.coffee", "มุมกาแฟ", .cornerRight, 80, "☕️"),
+        .init("floorlamp.paper", "โคมกระดาษตั้งพื้น", .cornerRight, 55),
     ]
     static let rugs: [RoomItem] = [
         .init("rug.beige", "พรมกลมเบจ", .rug, 20),
@@ -211,6 +244,12 @@ public struct RoomState: Codable, Equatable, Sendable {
     public private(set) var totalEarned: Int
     public private(set) var owned: Set<String>
     public private(set) var equipped: [RoomSlot: String]
+
+    // ของที่คลิกเปลี่ยนสถานะได้ (บันทึกพร้อมห้อง)
+    public private(set) var curtain: CurtainState = .open
+    public private(set) var ceilingLightOn = true
+    public private(set) var windowOpen = false
+    public private(set) var floorLampOn = true
 
     public init() {
         coins = Self.startingCoins
@@ -279,6 +318,19 @@ public struct RoomState: Codable, Equatable, Sendable {
         equipped[slot] = nil
     }
 
+    /// มีโคมไฟตั้งพื้นวางอยู่ไหม
+    public var hasFloorLamp: Bool { [RoomSlot.cornerLeft, .cornerRight].contains { equipped($0)?.isFloorLamp == true } }
+
+    /// คลิกของในห้อง: ม่านวน เปิด → ปิดครึ่ง → ปิด, ไฟ/หน้าต่าง/โคมไฟ สลับเปิดปิด
+    public mutating func toggle(_ t: RoomToggle) {
+        switch t {
+        case .curtain: curtain = curtain.next
+        case .ceilingLight: ceilingLightOn.toggle()
+        case .window: windowOpen.toggle()
+        case .floorLamp: floorLampOn.toggle()
+        }
+    }
+
     // MARK: บันทึก / โหลด
 
     /// โหลดจาก JSON ที่บันทึกไว้ ถ้าไม่มี เสีย หรืออ่านไม่ออก ได้ห้องเริ่มต้นแทน (แอปไม่พัง)
@@ -287,7 +339,9 @@ public struct RoomState: Codable, Equatable, Sendable {
         return r
     }
 
-    private enum CodingKeys: String, CodingKey { case version, coins, totalEarned, owned, equipped }
+    private enum CodingKeys: String, CodingKey {
+        case version, coins, totalEarned, owned, equipped, curtain, ceilingLightOn, windowOpen, floorLampOn
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -318,6 +372,10 @@ public struct RoomState: Codable, Equatable, Sendable {
             eq[item.slot] = id
         }
         equipped = eq
+        curtain = (try? c.decodeIfPresent(CurtainState.self, forKey: .curtain)) ?? .open
+        ceilingLightOn = (try? c.decodeIfPresent(Bool.self, forKey: .ceilingLightOn)) ?? true
+        windowOpen = (try? c.decodeIfPresent(Bool.self, forKey: .windowOpen)) ?? false
+        floorLampOn = (try? c.decodeIfPresent(Bool.self, forKey: .floorLampOn)) ?? true
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -327,6 +385,10 @@ public struct RoomState: Codable, Equatable, Sendable {
         try c.encode(totalEarned, forKey: .totalEarned)
         try c.encode(owned.sorted(), forKey: .owned)
         try c.encode(Dictionary(uniqueKeysWithValues: equipped.map { ($0.key.rawValue, $0.value) }), forKey: .equipped)
+        try c.encode(curtain, forKey: .curtain)
+        try c.encode(ceilingLightOn, forKey: .ceilingLightOn)
+        try c.encode(windowOpen, forKey: .windowOpen)
+        try c.encode(floorLampOn, forKey: .floorLampOn)
     }
 }
 

@@ -132,6 +132,8 @@ final class SitTimer: ObservableObject {
     }
 
     func equip(_ id: String) { if room.equip(id) { saveRoom() } }
+    /// คลิกม่าน ไฟ หน้าต่าง โคมไฟ
+    func toggle(_ t: RoomToggle) { room.toggle(t); saveRoom() }
     /// เลือกประเทศ (ฟรี) = เปลี่ยนวิวและได้ชุดตั้งต้นของประเทศนั้น
     func chooseCountry(_ id: String) { if room.chooseCountry(id) { saveRoom() } }
 

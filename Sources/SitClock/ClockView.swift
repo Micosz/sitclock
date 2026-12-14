@@ -49,9 +49,9 @@ struct ClockView: View {
 
             ZStack {
                 RoomScene(room: sit.room, date: sit.now, animated: animated,
-                          editing: sit.editingRoom, selected: sit.editingSlot) { slot in
-                    sit.editingSlot = sit.editingSlot == slot ? nil : slot
-                }
+                          editing: sit.editingRoom, selected: sit.editingSlot,
+                          onSelect: { slot in sit.editingSlot = sit.editingSlot == slot ? nil : slot },
+                          onToggle: { sit.toggle($0) })
                 // ตอนเตือนให้ลุก ห้องมืดลงนิดหน่อย
                 Color.black.opacity(sit.isAlerting && !sit.editingRoom ? 0.32 : 0).allowsHitTesting(false)
             }

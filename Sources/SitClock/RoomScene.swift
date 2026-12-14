@@ -11,6 +11,8 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     var editing = false
     var selected: RoomSlot? = nil
     var onSelect: (RoomSlot) -> Void = { _ in }
+    /// คลิกของที่เปลี่ยนสถานะได้ (ม่าน ไฟ หน้าต่าง โคมไฟ) นอกโหมดแต่ง
+    var onToggle: (RoomToggle) -> Void = { _ in }
     @ViewBuilder var roommate: () -> Roommate
     @ViewBuilder var bubble: () -> Bubble
 
@@ -22,7 +24,10 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
             let night = Sky.at(Sky.hour(of: date)).night
             let view = room.viewID
             let indoorNight = view == "view.space" || view == "view.aurora" ? max(night, 0.7) : night
-            let lit = room.equipped(.ceiling) != nil
+            let ceilingLit = room.equipped(.ceiling) != nil && room.ceilingLightOn
+            let lampLit = room.hasFloorLamp && room.floorLampOn
+            // แสงในห้อง: ไฟเพดาน 1, โคมตั้งพื้นอย่างเดียว 0.6, ไม่มีไฟเลย 0
+            let light = ceilingLit ? 1.0 : (lampLit ? 0.6 : 0.0)
 
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, size in
@@ -43,18 +48,21 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 if let s = shown(.shelf, L) { shelfView(s, in: L.rect(RoomLayout.frame(.shelf))) }
                 if let i = shown(.bigLeft, L) { floorItem(i, in: L.rect(RoomLayout.frame(.bigLeft))) }
                 if let i = shown(.bigRight, L) { floorItem(i, in: L.rect(RoomLayout.frame(.bigRight))) }
-                if let i = shown(.cornerLeft, L) { floorItem(i, in: L.rect(RoomLayout.frame(.cornerLeft))) }
-                if let i = shown(.cornerRight, L) { floorItem(i, in: L.rect(RoomLayout.frame(.cornerRight))) }
+                if let i = shown(.cornerLeft, L) { cornerItem(i, in: L.rect(RoomLayout.frame(.cornerLeft))) }
+                if let i = shown(.cornerRight, L) { cornerItem(i, in: L.rect(RoomLayout.frame(.cornerRight))) }
                 if let t = shown(.table, L) { tableView(t, in: L.rect(RoomLayout.frame(.table))) }
 
-                // กลางคืนห้องจะมืดลงนิด (มีไฟก็สว่างอุ่นๆ)
-                Rectangle().fill(Color(red: 0.05, green: 0.06, blue: 0.15).opacity(indoorNight * (lit ? 0.16 : 0.32)))
+                // กลางคืนห้องมืดลง: ไฟเพดานเปิดมืดนิดเดียว โคมไฟอย่างเดียวมืดกลางๆ ปิดไฟหมดมืดมาก
+                Rectangle().fill(Color(red: 0.03, green: 0.04, blue: 0.12).opacity(indoorNight * (0.5 - 0.34 * light)))
                     .allowsHitTesting(false)
-                if lit && indoorNight > 0.3 {
+                if ceilingLit && indoorNight > 0.3 {
                     RadialGradient(colors: [Color(red: 1, green: 0.8, blue: 0.5).opacity(0.25 * indoorNight), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: w * 0.6)
                         .allowsHitTesting(false)
                 }
+                if lampLit { lampGlows(L, strength: 0.18 + 0.3 * indoorNight) }
+
+                if !editing { toggleZones(L, win: win, h: h) }
 
                 roommate()
                     .frame(width: h * 0.42, height: h * 0.62)
@@ -108,6 +116,80 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     private func floorItem(_ i: RoomItem, in r: CGRect) -> some View {
         let size = min(r.height * 0.78, r.width * 0.95)
         return item(i, size: size).position(x: r.midX, y: r.maxY - size * 0.55)
+    }
+
+    @ViewBuilder
+    private func cornerItem(_ i: RoomItem, in r: CGRect) -> some View {
+        if i.isFloorLamp {
+            FloorLamp(paper: i.id == "floorlamp.paper", on: room.floorLampOn)
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX, y: r.midY)
+        } else {
+            floorItem(i, in: r)
+        }
+    }
+
+    /// แสงอุ่นรอบโคมไฟตั้งพื้นที่เปิดอยู่
+    private func lampGlows(_ L: RoomLayout, strength: Double) -> some View {
+        ZStack {
+            ForEach([RoomSlot.cornerLeft, .cornerRight], id: \.self) { slot in
+                if L.isVisible(slot), room.equipped(slot)?.isFloorLamp == true {
+                    let r = L.rect(RoomLayout.frame(slot))
+                    RadialGradient(colors: [Color(red: 1, green: 0.82, blue: 0.5).opacity(strength), .clear],
+                                   center: .center, startRadius: 0, endRadius: r.height * 1.3)
+                        .frame(width: r.height * 2.6, height: r.height * 2.6)
+                        .position(x: r.midX, y: r.minY + r.height * 0.18)
+                }
+            }
+        }
+        .frame(width: L.size.width, height: L.size.height)
+        .allowsHitTesting(false)
+    }
+
+    /// พื้นที่คลิกบนม่าน ไฟ หน้าต่าง โคมไฟ (ไม่มีหน้าตา แค่รับคลิก)
+    private func toggleZones(_ L: RoomLayout, win: CGRect, h: CGFloat) -> some View {
+        let zone = { (r: CGRect, t: RoomToggle, tip: String) -> AnyView in
+            AnyView(Color.clear.contentShape(Rectangle())
+                .frame(width: r.width, height: r.height)
+                .onTapGesture { withAnimation(.spring(duration: 0.5)) { onToggle(t) } }
+                .help(tip)
+                .position(x: r.midX, y: r.midY))
+        }
+        return ZStack(alignment: .topLeading) {
+            // หน้าต่าง: กลางกระจก (ม่านอยู่ข้างๆ คลิกแยกได้)
+            if room.curtain != .closed {
+                zone(win.insetBy(dx: win.width * 0.22, dy: win.height * 0.1), .window,
+                     room.windowOpen ? "ปิดหน้าต่าง" : "เปิดหน้าต่าง")
+            }
+            if L.isVisible(.curtain), room.equipped(.curtain) != nil {
+                let tip = ["open": "รูดม่านปิดครึ่ง", "half": "ปิดม่าน", "closed": "เปิดม่าน"][room.curtain.rawValue] ?? ""
+                ForEach(Array(curtainRects(win: win, h: h).enumerated()), id: \.offset) { _, r in zone(r, .curtain, tip) }
+            }
+            if L.isVisible(.ceiling), room.equipped(.ceiling) != nil {
+                zone(L.rect(RoomLayout.frame(.ceiling)), .ceilingLight, room.ceilingLightOn ? "ปิดไฟ" : "เปิดไฟ")
+            }
+            ForEach([RoomSlot.cornerLeft, .cornerRight], id: \.self) { slot in
+                if L.isVisible(slot), room.equipped(slot)?.isFloorLamp == true {
+                    zone(L.rect(RoomLayout.frame(slot)), .floorLamp, room.floorLampOn ? "ปิดโคมไฟ" : "เปิดโคมไฟ")
+                }
+            }
+        }
+        .frame(width: L.size.width, height: L.size.height)
+    }
+
+    /// กรอบผ้าม่านแต่ละข้างตามสถานะ เปิด (รวบข้าง) ปิดครึ่ง ปิด (บังทั้งหน้าต่าง)
+    private func curtainRects(win: CGRect, h: CGFloat) -> [CGRect] {
+        let cw = win.width * 0.2, ch = win.height * 1.18
+        let width: CGFloat
+        switch room.curtain {
+        case .open: width = cw
+        case .half: width = cw * 0.7 + win.width * 0.27
+        case .closed: width = cw * 0.7 + win.width * 0.52
+        }
+        let top = win.minY - h * 0.03
+        let outerL = win.minX - cw * 0.7, outerR = win.maxX + cw * 0.7
+        return [CGRect(x: outerL, y: top, width: width, height: ch),
+                CGRect(x: outerR - width, y: top, width: width, height: ch)]
     }
 
     /// กระถางแขวนจากขอบบนหน้าต่าง
@@ -169,6 +251,14 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
             // ไม้กั้นกลางหน้าต่าง
             Rectangle().fill(frameColor).frame(width: t * 0.7, height: win.height)
             Rectangle().fill(frameColor).frame(width: win.width, height: t * 0.7).offset(y: -win.height * 0.12)
+            if room.windowOpen {
+                // บานขวาเปิดแง้มออกไปข้างนอก
+                Rectangle().strokeBorder(frameColor, lineWidth: t * 0.7)
+                    .background(Color.white.opacity(0.12))
+                    .frame(width: win.width / 2, height: win.height)
+                    .rotation3DEffect(.degrees(58), axis: (x: 0, y: 1, z: 0), anchor: .trailing, perspective: 0.4)
+                    .offset(x: win.width / 4)
+            }
         }
         .frame(width: win.width, height: win.height)
         .overlay(Rectangle().strokeBorder(frameColor, lineWidth: t))
@@ -186,21 +276,25 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     private func curtains(_ id: String, win: CGRect, h: CGFloat) -> some View {
         let c = RoomPalette.curtain(id)
         let sheer = id == "curtain.sheer"
-        let cw = win.width * 0.2, ch = win.height * 1.18
-        let panel = { (flip: Bool) -> AnyView in
+        let cw = win.width * 0.2
+        let rects = curtainRects(win: win, h: h)
+        let gathered: Double = room.curtain == .open ? 1 : (room.curtain == .half ? 0.45 : 0)
+        let panel = { (flip: Bool, r: CGRect) -> AnyView in
             AnyView(
                 ZStack(alignment: .top) {
-                    CurtainShape(flip: flip)
+                    CurtainShape(flip: flip, gathered: gathered)
                         .fill(LinearGradient(colors: (0..<6).flatMap { i in
                             [c.color, c.mix(RGB(0, 0, 0), i % 2 == 0 ? 0.12 : 0.04).color]
                         }, startPoint: .leading, endPoint: .trailing))
                         .opacity(sheer ? 0.55 : 1)
                     if id == "curtain.vines" {
-                        VStack(spacing: ch * 0.12) { ForEach(0..<6, id: \.self) { _ in Text("🌿").font(.system(size: cw * 0.35)) } }
+                        VStack(spacing: r.height * 0.12) { ForEach(0..<6, id: \.self) { _ in Text("🌿").font(.system(size: cw * 0.35)) } }
                             .padding(.top, 6)
                     }
                 }
-                .frame(width: cw, height: ch)
+                .frame(width: r.width, height: r.height)
+                .modifier(Sway(on: room.windowOpen, animated: animated, flip: flip))
+                .position(x: r.midX, y: r.midY)
             )
         }
         return ZStack(alignment: .topLeading) {
@@ -208,21 +302,24 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
             Capsule().fill(Color(red: 0.35, green: 0.25, blue: 0.18))
                 .frame(width: win.width + cw * 1.6, height: max(4, h * 0.012))
                 .position(x: win.midX, y: win.minY - h * 0.03)
-            panel(false).position(x: win.minX - cw * 0.2, y: win.minY - h * 0.03 + ch / 2)
-            panel(true).position(x: win.maxX + cw * 0.2, y: win.minY - h * 0.03 + ch / 2)
+            panel(false, rects[0])
+            panel(true, rects[1])
         }
     }
 
     @ViewBuilder
     private func lampView(_ lamp: RoomItem, win: CGRect, in r: CGRect, w: CGFloat, h: CGFloat) -> some View {
         if lamp.id == "lamp.fairy" {
-            FairyLights(animated: animated)
+            FairyLights(animated: animated && room.ceilingLightOn, on: room.ceilingLightOn)
                 .frame(width: win.width + w * 0.08, height: h * 0.07)
                 .position(x: win.midX, y: win.minY - h * 0.005)
         } else {
             VStack(spacing: 0) {
                 Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1.5, height: r.height * 0.55)
                 Text(lamp.emoji ?? "💡").font(.system(size: r.height * 0.36))
+                    .saturation(room.ceilingLightOn ? 1 : 0).opacity(room.ceilingLightOn ? 1 : 0.6)
+                    .background(Circle().fill(Color(red: 1, green: 0.85, blue: 0.5).opacity(room.ceilingLightOn ? 0.35 : 0))
+                        .blur(radius: r.height * 0.1).scaleEffect(1.4))
             }
             .frame(width: r.width, height: r.height, alignment: .top)
             .position(x: r.midX, y: r.midY)
@@ -397,8 +494,10 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
 extension RoomScene where Roommate == EmptyView, Bubble == EmptyView {
     /// ห้องที่ไม่มีเพื่อนร่วมห้อง (ใช้เป็นพื้นหลังหน้านาฬิกา)
     init(room: RoomState, date: Date, animated: Bool = true,
-         editing: Bool = false, selected: RoomSlot? = nil, onSelect: @escaping (RoomSlot) -> Void = { _ in }) {
+         editing: Bool = false, selected: RoomSlot? = nil, onSelect: @escaping (RoomSlot) -> Void = { _ in },
+         onToggle: @escaping (RoomToggle) -> Void = { _ in }) {
         self.init(room: room, date: date, animated: animated, editing: editing, selected: selected, onSelect: onSelect,
+                  onToggle: onToggle,
                   roommate: { EmptyView() }, bubble: { EmptyView() })
     }
 }
@@ -482,13 +581,23 @@ struct SlotFrame: View {
 /// ผ้าม่านผูกรวบ
 struct CurtainShape: Shape {
     let flip: Bool
+    /// 1 = รวบผูกไว้ข้าง, 0 = ปล่อยลงตรง (ม่านปิด)
+    var gathered: Double = 1
+    var animatableData: Double {
+        get { gathered }
+        set { gathered = newValue }
+    }
+
     func path(in r: CGRect) -> Path {
         var p = Path()
+        let g = gathered
         let tie = r.height * 0.62
         p.move(to: CGPoint(x: 0, y: 0))
         p.addLine(to: CGPoint(x: r.width, y: 0))
-        p.addQuadCurve(to: CGPoint(x: r.width * 0.45, y: tie), control: CGPoint(x: r.width * 0.55, y: tie * 0.6))
-        p.addQuadCurve(to: CGPoint(x: r.width * 0.85, y: r.height), control: CGPoint(x: r.width * 0.4, y: tie + r.height * 0.15))
+        p.addQuadCurve(to: CGPoint(x: r.width * (1 - 0.55 * g), y: tie),
+                       control: CGPoint(x: r.width * (1 - 0.45 * g), y: tie * 0.6))
+        p.addQuadCurve(to: CGPoint(x: r.width * (1 - 0.15 * g), y: r.height),
+                       control: CGPoint(x: r.width * (1 - 0.6 * g), y: tie + r.height * 0.15))
         p.addLine(to: CGPoint(x: 0, y: r.height))
         p.closeSubpath()
         // แผงซ้ายรวบไปทางซ้าย แผงขวากลับด้าน
@@ -500,6 +609,7 @@ struct CurtainShape: Shape {
 /// ไฟประดับห้อยตามขอบบนหน้าต่าง
 struct FairyLights: View {
     var animated = true
+    var on = true
     var body: some View {
         if animated {
             TimelineView(.periodic(from: .now, by: 0.6)) { tl in lights(Int(tl.date.timeIntervalSinceReferenceDate / 0.6)) }
@@ -519,11 +629,70 @@ struct FairyLights: View {
             let colors: [Color] = [.yellow, .pink, .cyan, .orange, .green]
             for i in 0..<n {
                 let x = size.width * (Double(i) + 0.5) / Double(n)
-                let on = (i + tick) % 3 != 0
+                let on = self.on && (i + tick) % 3 != 0
                 let c = colors[i % colors.count]
                 ctx.fill(Path(ellipseIn: CGRect(x: x - 6, y: y(x) - 1, width: 12, height: 12)), with: .color(c.opacity(on ? 0.35 : 0.1)))
                 ctx.fill(Path(ellipseIn: CGRect(x: x - 3, y: y(x) + 2, width: 6, height: 7)), with: .color(c.opacity(on ? 1 : 0.4)))
             }
         }
+    }
+}
+
+/// ม่านพลิ้วตอนเปิดหน้าต่าง (หมุนเล็กน้อยจากราวม่าน)
+private struct Sway: ViewModifier {
+    let on: Bool
+    let animated: Bool
+    let flip: Bool
+
+    func body(content: Content) -> some View {
+        if on && animated {
+            TimelineView(.animation) { tl in
+                let t = tl.date.timeIntervalSinceReferenceDate
+                content.rotationEffect(.degrees(sin(t * 1.7 + (flip ? 1.3 : 0)) * 2.2), anchor: .top)
+            }
+        } else {
+            content.rotationEffect(.degrees(on ? (flip ? -1.8 : 1.8) : 0), anchor: .top)
+        }
+    }
+}
+
+/// โคมไฟตั้งพื้น วาดเอง: โค้งโลหะ หรือโคมกระดาษ
+struct FloorLamp: View {
+    let paper: Bool
+    let on: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            let metal = Color(red: 0.25, green: 0.25, blue: 0.28)
+            let bulb = on ? Color(red: 1, green: 0.88, blue: 0.55) : Color(red: 0.75, green: 0.73, blue: 0.68)
+            // ฐาน
+            ctx.fill(Path(ellipseIn: CGRect(x: w * 0.25, y: h * 0.94, width: w * 0.5, height: h * 0.05)), with: .color(metal))
+            if paper {
+                ctx.fill(Path(CGRect(x: w * 0.47, y: h * 0.4, width: w * 0.06, height: h * 0.55)), with: .color(metal))
+                let shade = Path(roundedRect: CGRect(x: w * 0.18, y: h * 0.06, width: w * 0.64, height: h * 0.38), cornerRadius: w * 0.3)
+                ctx.fill(shade, with: .color(on ? Color(red: 1, green: 0.93, blue: 0.78) : Color(red: 0.88, green: 0.86, blue: 0.8)))
+                for i in 1..<5 {
+                    let y = h * 0.06 + h * 0.38 * Double(i) / 5
+                    ctx.stroke(Path { $0.move(to: CGPoint(x: w * 0.2, y: y)); $0.addLine(to: CGPoint(x: w * 0.8, y: y)) },
+                               with: .color(.black.opacity(0.12)), lineWidth: 1)
+                }
+            } else {
+                var pole = Path()
+                pole.move(to: CGPoint(x: w * 0.4, y: h * 0.95))
+                pole.addLine(to: CGPoint(x: w * 0.4, y: h * 0.25))
+                pole.addQuadCurve(to: CGPoint(x: w * 0.82, y: h * 0.12), control: CGPoint(x: w * 0.42, y: h * 0.02))
+                ctx.stroke(pole, with: .color(metal), lineWidth: max(2, w * 0.05))
+                var shade = Path()
+                shade.move(to: CGPoint(x: w * 0.62, y: h * 0.2))
+                shade.addLine(to: CGPoint(x: w * 1.0, y: h * 0.2))
+                shade.addLine(to: CGPoint(x: w * 0.88, y: h * 0.1))
+                shade.addLine(to: CGPoint(x: w * 0.74, y: h * 0.1))
+                shade.closeSubpath()
+                ctx.fill(Path(ellipseIn: CGRect(x: w * 0.73, y: h * 0.17, width: w * 0.16, height: w * 0.12)), with: .color(bulb))
+                ctx.fill(shade, with: .color(Color(red: 0.9, green: 0.72, blue: 0.35)))
+            }
+        }
+        .shadow(color: .black.opacity(0.2), radius: 3, y: 3)
     }
 }
