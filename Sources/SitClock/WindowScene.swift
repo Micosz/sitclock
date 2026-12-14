@@ -6,6 +6,7 @@ import SwiftUI
 struct RGB {
     var r, g, b: Double
     init(_ r: Double, _ g: Double, _ b: Double) { self.r = r; self.g = g; self.b = b }
+    init(hex: UInt32) { self.init(Double((hex >> 16) & 0xFF) / 255, Double((hex >> 8) & 0xFF) / 255, Double(hex & 0xFF) / 255) }
     func mix(_ o: RGB, _ f: Double) -> RGB { RGB(r + (o.r - r) * f, g + (o.g - g) * f, b + (o.b - b) * f) }
     var color: Color { Color(red: r, green: g, blue: b) }
 }
@@ -98,6 +99,21 @@ struct ViewPainter {
         case "view.snow": snow()
         case "view.tokyo": tokyo()
         case "view.desert": desert()
+        case "view.seoul": seoul()
+        case "view.greatwall": greatWall()
+        case "view.halong": halong()
+        case "view.marinabay": marinaBay()
+        case "view.tajmahal": tajMahal()
+        case "view.paris": paris()
+        case "view.venice": venice()
+        case "view.barcelona": barcelona()
+        case "view.neuschwanstein": neuschwanstein()
+        case "view.windmills": windmills()
+        case "view.santorini": santorini()
+        case "view.canada": canadaLake()
+        case "view.maya": mayanPyramid()
+        case "view.cappadocia": cappadocia()
+        case "view.sydney": sydney()
         default: city()
         }
     }

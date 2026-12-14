@@ -1,5 +1,6 @@
-// PreviewRenderer — เรนเดอร์หน้าจอแต่ละสถานะเป็น PNG (ใช้ทำภาพใน README)
-// รัน: SitClock.app/Contents/MacOS/SitClock --render-preview docs/
+// PreviewRenderer — เรนเดอร์หน้าจอแต่ละสถานะเป็น PNG (ใช้ทำภาพใน README และตรวจด้วยตา)
+// รัน: SitClock.app/Contents/MacOS/SitClock --render-preview <โฟลเดอร์>        ภาพทั้งหมด (ไว้ตรวจด้วยตา)
+//      SitClock.app/Contents/MacOS/SitClock --render-preview docs --docs        เฉพาะภาพที่ใช้ใน README
 
 import SwiftUI
 import SitCore
@@ -9,109 +10,134 @@ enum PreviewRenderer {
     private struct Shot {
         let name: String
         let phase: SitPhase
-        let theme: String
+        var theme = "midnight"
         var style = "minimal"
         var pet: String? = nil
         var remaining: TimeInterval = 17 * 60 + 24
         var controls = false
+        var hour = 14
+        var minute = 32
+        var items: [String] = []
+        var size = CGSize(width: 960, height: 580)
+        var editing = false
+        var slot: RoomSlot? = nil
+        var country: String? = nil
+        var toggles: [RoomToggle] = []
     }
 
-    static func run(outputDir: String) {
-        // เวลาตัวอย่าง: 14:32:08
-        let c = DateComponents(year: 2026, month: 12, day: 11, hour: 14, minute: 32, second: 8)
-        let date = Calendar(identifier: .gregorian).date(from: c) ?? Date()
+    /// ภาพที่ใช้ใน README (ชุดเล็ก ไม่ให้ repo ใหญ่เกิน)
+    static let docsSet: Set<String> = [
+        "full-room", "main-standup", "main-break", "main-night", "edit-picker", "edit-countries",
+        "country-th", "country-jp", "country-fr", "country-gr", "country-au", "country-nl",
+        "furniture-2", "furniture-3", "toggle-half-open", "toggle-night-lamp",
+        "view-fr", "view-nl", "view-tr", "view-sg",
+    ]
 
-        let shots = [
-            Shot(name: "sitting-midnight", phase: .sitting, theme: "midnight"),
-            Shot(name: "standup-midnight", phase: .standUp, theme: "midnight"),
-            Shot(name: "break-dusk", phase: .onBreak, theme: "dusk"),
-            Shot(name: "sitting-paper", phase: .sitting, theme: "paper", remaining: 6 * 60 + 40),
-            Shot(name: "sitting-forest", phase: .sitting, theme: "forest"),
-            Shot(name: "style-neon-ocean", phase: .sitting, theme: "ocean", style: "neon", controls: true),
-            Shot(name: "style-digital-graphite", phase: .sitting, theme: "graphite", style: "digital", remaining: 6 * 60 + 40),
-            Shot(name: "style-classic-sakura", phase: .sitting, theme: "sakura", style: "classic"),
-            Shot(name: "style-bold-mono", phase: .sitting, theme: "mono", style: "bold"),
-            Shot(name: "style-gradient-dusk", phase: .standUp, theme: "dusk", style: "gradient"),
-            Shot(name: "country-thailand", phase: .sitting, theme: "thailand", style: "classic", pet: "dog"),
-            Shot(name: "country-japan", phase: .standUp, theme: "japan", style: "bold", pet: "buddy"),
-            Shot(name: "country-korea", phase: .paused, theme: "korea", pet: "cat"),
-            Shot(name: "country-france", phase: .onBreak, theme: "france", style: "neon", pet: "rabbit"),
-        ]
-
+    static func run(outputDir: String, docsOnly: Bool = false) {
         let dir = URL(fileURLWithPath: outputDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        renderRooms(into: dir)
 
-        for shot in shots {
-            let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, at: date)
-            let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme),
-                                 styleOverride: ClockStyle.named(shot.style),
-                                 petOverride: shot.pet.map(Pet.named))
-                .environmentObject(timer)
-                .frame(width: 760, height: 460)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .compositingGroup()
-                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                .padding(48)
-
-            let renderer = ImageRenderer(content: view)
-            renderer.scale = 2
-            guard let cg = renderer.cgImage,
-                  let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { continue }
-            try? png.write(to: dir.appendingPathComponent("\(shot.name).png"))
-            print("rendered \(shot.name).png")
+        let cozy = ["wall.cream", "floor.walnut", "curtain.beige", "left.sofa", "right.plant", "sill.pot",
+                    "decor.art", "rug.persian", "lamp.bulb"]
+        let full = ["wall.sage", "floor.walnut", "curtain.beige", "sill.cat", "hang.fern", "decor.art", "wallr.photo",
+                    "shelf.books", "lamp.bulb", "rug.persian", "left.sofa", "right.desk", "table.tea", "left.chair", "right.plant"]
+        var shots = CountryCatalog.all.map { c in
+            Shot(name: "country-\(c.id)", phase: .sitting, theme: Theme.countryID, hour: 15, minute: 10,
+                 items: ["sill.pot", "left.sofa", "rug.persian", "lamp.bulb", "table.tea"], country: c.id)
         }
-    }
+        let lit = ["left.sofa", "rug.persian", "lamp.bulb", "table.tea", "floorlamp.arc", "curtain.pink"]
+        let L = ["left.sofa", "left.bed", "left.bookcase", "left.piano", "left.beanbag"]
+        let R = ["right.desk", "right.wardrobe", "right.tvstand", "right.dresser", "right.armchair"]
+        let T = ["table.fruit", "table.tea", "table.vase", "table.games", "table.marble"]
+        let S = ["shelf.books", "shelf.plants", "shelf.trophy", "shelf.radio", "shelf.books"]
+        let C = ["curtain.beige", "curtain.blind", "curtain.cafe", "curtain.sheer", "curtain.vines"]
+        let G = ["rug.persian", "rug.checker", "rug.stripes", "rug.cloud", "rug.pink"]
+        shots += (0..<5).map { i in
+            Shot(name: "furniture-\(i + 1)", phase: .sitting, hour: 15, minute: 10,
+                 items: [L[i], R[i], T[i], S[i], C[i], G[i], "lamp.bulb", "decor.art"])
+        }
+        shots += [
+            Shot(name: "toggle-half-open", phase: .sitting, hour: 15, minute: 10, items: lit, toggles: [.curtain, .window]),
+            Shot(name: "toggle-closed", phase: .sitting, hour: 15, minute: 10, items: lit, toggles: [.curtain, .curtain]),
+            Shot(name: "toggle-night-on", phase: .sitting, hour: 22, minute: 10, items: lit),
+            Shot(name: "toggle-night-lamp", phase: .sitting, hour: 22, minute: 10, items: lit, toggles: [.ceilingLight]),
+            Shot(name: "toggle-night-dark", phase: .sitting, hour: 22, minute: 10, items: lit, toggles: [.ceilingLight, .floorLamp]),
 
-    // MARK: ห้องของฉัน
-
-    private struct RoomShot {
-        let name: String
-        let phase: SitPhase
-        let hour: Int
-        let minute: Int
-        let items: [String]
-        var shop = false
-    }
-
-    private static func renderRooms(into dir: URL) {
-        let shots = [
-            RoomShot(name: "room-start", phase: .sitting, hour: 21, minute: 30, items: [], shop: true),
-            RoomShot(name: "room-beach", phase: .standUp, hour: 10, minute: 15,
-                     items: ["view.beach", "wall.sky", "curtain.sheer", "left.sofa", "right.plant", "sill.cactus", "decor.art", "rug.stripes", "lamp.fairy"]),
-            RoomShot(name: "room-tokyo", phase: .onBreak, hour: 17, minute: 40,
-                     items: ["view.tokyo", "wall.cream", "floor.tatami", "curtain.beige", "left.books", "right.coffee", "sill.chime", "decor.calendar", "lamp.lantern"]),
-            RoomShot(name: "room-aurora", phase: .paused, hour: 23, minute: 5,
-                     items: ["view.aurora", "wall.wood", "floor.walnut", "curtain.navy", "left.bed", "right.guitar", "sill.candle", "decor.moon", "rug.persian", "lamp.fairy"]),
-            RoomShot(name: "room-underwater", phase: .sitting, hour: 13, minute: 0,
-                     items: ["view.underwater", "wall.stars", "floor.marble", "left.bear", "right.aquarium", "sill.orb", "rug.cloud", "lamp.star"]),
-            RoomShot(name: "room-space", phase: .sitting, hour: 20, minute: 0,
-                     items: ["view.space", "wall.navy", "floor.carpet", "curtain.vines", "left.piano", "right.desk", "sill.cat", "decor.poster", "rug.pink", "lamp.bulb"]),
+            Shot(name: "edit-countries", phase: .sitting, theme: Theme.countryID, editing: true, slot: .view, country: "jp"),
+            Shot(name: "full-room", phase: .sitting, items: full),
+            Shot(name: "full-room-small", phase: .sitting, items: full, size: CGSize(width: 400, height: 260)),
+            Shot(name: "full-room-edit", phase: .sitting, items: full, editing: true),
+            Shot(name: "full-room-wide", phase: .sitting, items: full, size: CGSize(width: 1440, height: 900)),
+            Shot(name: "main-sitting", phase: .sitting, items: cozy),
+            Shot(name: "main-standup", phase: .standUp, pet: "cat", hour: 10, minute: 15,
+                 items: ["view.beach", "wall.sky", "curtain.sheer", "left.bed", "right.guitar", "sill.cactus", "rug.stripes", "lamp.fairy"]),
+            Shot(name: "main-break", phase: .onBreak, theme: "dusk", style: "gradient", hour: 17, minute: 40,
+                 items: ["view.tokyo", "wall.wood", "floor.tatami", "curtain.navy", "left.books", "right.coffee", "lamp.lantern"]),
+            Shot(name: "main-night", phase: .sitting, theme: "ocean", style: "neon", pet: "buddy", remaining: 6 * 60 + 40,
+                 controls: true, hour: 22, minute: 5, items: ["view.aurora", "wall.navy", "floor.carpet", "left.bed", "lamp.fairy", "decor.moon"]),
+            Shot(name: "main-small", phase: .sitting, theme: "paper", style: "bold", items: cozy,
+                 size: CGSize(width: 400, height: 260)),
+            Shot(name: "main-small-standup", phase: .standUp, items: cozy, size: CGSize(width: 400, height: 260)),
+            Shot(name: "edit-mode", phase: .sitting, items: ["wall.sage", "curtain.pink", "right.plant", "rug.cloud"], editing: true),
+            Shot(name: "edit-picker", phase: .sitting, items: ["wall.sage", "curtain.pink", "right.plant", "rug.cloud"],
+                 editing: true, slot: .bigLeft),
+            Shot(name: "edit-small", phase: .sitting, items: cozy, size: CGSize(width: 400, height: 260), editing: true, slot: .wall),
         ]
+        for shot in shots where !docsOnly || docsSet.contains(shot.name) { render(shot, into: dir) }
+        renderViewStrips(into: dir, only: docsOnly ? docsSet : nil)
+    }
+
+    private static func render(_ shot: Shot, into dir: URL) {
         let cal = Calendar(identifier: .gregorian)
-        for shot in shots {
-            let date = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: shot.hour, minute: shot.minute)) ?? Date()
-            var room = RoomState()
-            room.earn(5000)
-            for id in shot.items { room.buy(id) }
-            if shot.items.isEmpty { room = RoomState() }
-            let stage = RoommateStage()
-            stage.apply(shot.phase, animated: false)
-            let img = stage.snapshot(size: CGSize(width: 520, height: 760))
-            let timer = SitTimer.preview(shot.phase, room: room, at: date)
-            let view = RoomView(roommateImage: img, forceShop: shot.shop)
-                .environmentObject(timer)
-                .frame(width: shot.shop ? 1080 : 960, height: 600)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .compositingGroup()
-                .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                .padding(48)
-            let renderer = ImageRenderer(content: view)
-            renderer.scale = 2
-            guard let cg = renderer.cgImage,
-                  let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { continue }
-            try? png.write(to: dir.appendingPathComponent("\(shot.name).png"))
-            print("rendered \(shot.name).png")
+        let date = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: shot.hour, minute: shot.minute, second: 8)) ?? Date()
+        var room = RoomState()
+        room.earn(shot.editing ? 230 : 9999)
+        if let c = shot.country { room.chooseCountry(c) }
+        for id in shot.items { room.buy(id) }
+        for t in shot.toggles { room.toggle(t) }
+        if shot.editing { room.earn(120 - room.coins) }   // ให้เห็นทั้งของที่ซื้อได้และเหรียญไม่พอ
+
+        let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, room: room, at: date)
+        timer.editingRoom = shot.editing
+        timer.editingSlot = shot.slot
+        let theme = Theme.card(shot.theme, country: room.country)
+        let view = ClockView(forceControls: shot.controls, themeOverride: theme,
+                             styleOverride: ClockStyle.named(shot.style),
+                             petOverride: shot.pet.map(Pet.named), animated: false)
+            .environmentObject(timer)
+            .frame(width: shot.size.width, height: shot.size.height)
+        write(view, size: shot.size, name: shot.name, into: dir)
+    }
+
+    /// วิวของแต่ละประเทศ กลางวัน เย็น กลางคืน เรียงกัน (ไว้ตรวจด้วยตา)
+    private static func renderViewStrips(into dir: URL, only: Set<String>?) {
+        let cal = Calendar.current
+        let base = cal.startOfDay(for: Date())
+        for c in CountryCatalog.all where only?.contains("view-\(c.id)") ?? true {
+            let strip = HStack(spacing: 8) {
+                ForEach([11, 18, 22], id: \.self) { hour in
+                    WindowScene(viewID: c.viewID, date: base.addingTimeInterval(Double(hour) * 3600 + 600), animated: false)
+                        .frame(width: 320, height: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .padding(8)
+            .background(Color(white: 0.15))
+            write(strip, size: CGSize(width: 992, height: 236), name: "view-\(c.id)", into: dir)
         }
+    }
+
+    private static func write<V: View>(_ content: V, size: CGSize, name: String, into dir: URL) {
+        let framed = content
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .compositingGroup()
+            .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+            .padding(48)
+        let renderer = ImageRenderer(content: framed)
+        renderer.scale = 2
+        guard let cg = renderer.cgImage,
+              let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { return }
+        try? png.write(to: dir.appendingPathComponent("\(name).png"))
+        print("rendered \(name).png")
     }
 }

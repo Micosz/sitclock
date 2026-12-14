@@ -1,16 +1,10 @@
-// Theme — ชุดสีพื้นหลัง (และสีหลอด/สีเตือน) เลือกได้ในหน้าตั้งค่า
+// Theme — ชุดสีของการ์ดนาฬิกา แผงเตือน และปุ่ม
+// ค่าเริ่มต้นคือ "ตามประเทศ" (สีจากประเทศของห้อง) หรือเลือกธีมสีเองได้ในหน้าตั้งค่า
 
 import SwiftUI
+import SitCore
 
 struct Theme: Identifiable, Equatable {
-    /// ลวดลายประจำธีมประเทศ
-    enum Motif: Equatable {
-        case stripes([Color], weights: [CGFloat])   // แถบธงแนวนอนที่ขอบล่าง
-        case tricolor([Color])                      // แถบสามสีเรียงซ้ายไปขวาที่ขอบล่าง
-        case sun(Color)                             // วงกลมจางๆ หลังนาฬิกา
-        case yinYang(Color, Color)                  // วงกลมสองสี บน/ล่าง
-    }
-
     let id: String
     let name: String
     let background: [Color]      // ไล่สีพื้นหลังปกติ
@@ -20,15 +14,34 @@ struct Theme: Identifiable, Equatable {
     let warn: Color              // ใกล้หมดเวลา
     let alert: Color             // หมดเวลา
     let isDark: Bool
-    var motif: Motif? = nil
 
     var secondary: Color { text.opacity(0.55) }
     var faint: Color { text.opacity(0.08) }
 
-    static let all: [Theme] = basics + countries
+    /// รหัสธีม "ตามประเทศ" (ค่าเริ่มต้น)
+    static let countryID = "country"
+
+    static let all: [Theme] = basics
     static let basics: [Theme] = [midnight, ocean, forest, dusk, graphite, mono, paper, sakura]
-    static let countries: [Theme] = [thailand, japan, korea, france]
     static func named(_ id: String) -> Theme { all.first { $0.id == id } ?? midnight }
+
+    /// สีการ์ดตามที่ตั้งไว้: "ตามประเทศ" ใช้สีของประเทศ นอกนั้นใช้ธีมสีที่เลือก
+    static func card(_ id: String, country: Country?) -> Theme {
+        if id == countryID || CountryCatalog.legacyThemes[id] != nil { return forCountry(country) }
+        return named(id)
+    }
+
+    /// การ์ดสีเข้มอมสีประเทศ อ่านออกทั้งบนผนังสีอ่อนและสีเข้ม
+    static func forCountry(_ country: Country?) -> Theme {
+        guard let country else { return midnight }
+        let a = RGB(hex: country.accent)
+        let deep = a.mix(RGB(0.04, 0.05, 0.1), 0.82)
+        return Theme(id: countryID, name: "ตาม\(country.name)",
+                     background: [deep.color, a.mix(RGB(0.06, 0.07, 0.14), 0.68).color],
+                     alertBackground: [Color(hex: 0x1E0B16), Color(hex: 0x45162E)],
+                     text: Color(hex: 0xF5F7FF), accent: a.mix(RGB(1, 1, 1), 0.25).color,
+                     warn: Color(hex: 0xFBBF24), alert: Color(hex: 0xFB7185), isDark: true)
+    }
 
     static let midnight = Theme(
         id: "midnight", name: "Midnight",
@@ -85,41 +98,6 @@ struct Theme: Identifiable, Equatable {
         alertBackground: [Color(hex: 0xFFE4D6), Color(hex: 0xFBC7B5)],
         text: Color(hex: 0x3A2230), accent: Color(hex: 0xD9468F),
         warn: Color(hex: 0xD97706), alert: Color(hex: 0xDC2626), isDark: false)
-
-    // MARK: ธีมประเทศ
-
-    static let thailand = Theme(
-        id: "thailand", name: "🇹🇭 ไทย",
-        background: [Color(hex: 0x0E1A3A), Color(hex: 0x23306A)],
-        alertBackground: [Color(hex: 0x3A0E18), Color(hex: 0x6A1A2A)],
-        text: Color(hex: 0xFFF8E7), accent: Color(hex: 0xF5C542),
-        warn: Color(hex: 0xFB923C), alert: Color(hex: 0xF87171), isDark: true,
-        motif: .stripes([Color(hex: 0xA51931), Color(hex: 0xF4F5F8), Color(hex: 0x2D2A4A),
-                         Color(hex: 0xF4F5F8), Color(hex: 0xA51931)], weights: [1, 1, 2, 1, 1]))
-
-    static let japan = Theme(
-        id: "japan", name: "🇯🇵 ญี่ปุ่น",
-        background: [Color(hex: 0xFBF8F2), Color(hex: 0xEFE8DC)],
-        alertBackground: [Color(hex: 0xFCE9E4), Color(hex: 0xF5CFC5)],
-        text: Color(hex: 0x1F1A17), accent: Color(hex: 0xBC002D),
-        warn: Color(hex: 0xC2410C), alert: Color(hex: 0xBC002D), isDark: false,
-        motif: .sun(Color(hex: 0xBC002D)))
-
-    static let korea = Theme(
-        id: "korea", name: "🇰🇷 เกาหลี",
-        background: [Color(hex: 0xF8F9FB), Color(hex: 0xE6EAF2)],
-        alertBackground: [Color(hex: 0xFCE8EA), Color(hex: 0xF5CDD2)],
-        text: Color(hex: 0x111827), accent: Color(hex: 0x0047A0),
-        warn: Color(hex: 0xD97706), alert: Color(hex: 0xCD2E3A), isDark: false,
-        motif: .yinYang(Color(hex: 0xCD2E3A), Color(hex: 0x0047A0)))
-
-    static let france = Theme(
-        id: "france", name: "🇫🇷 ฝรั่งเศส",
-        background: [Color(hex: 0x0B1530), Color(hex: 0x1A2752)],
-        alertBackground: [Color(hex: 0x2E0D14), Color(hex: 0x561826)],
-        text: Color(hex: 0xF5F7FF), accent: Color(hex: 0x60A5FA),
-        warn: Color(hex: 0xFBBF24), alert: Color(hex: 0xEF4135), isDark: true,
-        motif: .tricolor([Color(hex: 0x0055A4), Color(hex: 0xFFFFFF), Color(hex: 0xEF4135)]))
 }
 
 extension Color {

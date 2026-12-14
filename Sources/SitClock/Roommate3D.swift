@@ -355,3 +355,35 @@ struct RoommateView: NSViewRepresentable {
         c.stage.apply(phase)
     }
 }
+
+// MARK: กล่องคำพูด (พักไว้ ยังไม่โชว์บนหน้าหลัก)
+
+struct SpeechBubble: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 14, weight: .medium, design: .rounded))
+            .foregroundStyle(Color(red: 0.2, green: 0.17, blue: 0.22))
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.95))
+                    .shadow(color: .black.opacity(0.15), radius: 6, y: 3)
+            )
+            .overlay(alignment: .bottomLeading) {
+                Triangle().fill(Color.white.opacity(0.95)).frame(width: 14, height: 10)
+                    .rotationEffect(.degrees(180)).offset(x: 14, y: 9)
+            }
+            .id(text)
+            .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomLeading)))
+            .animation(.easeOut(duration: 0.25), value: text)
+    }
+}
+
+struct Triangle: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
+        p.closeSubpath()
+        return p
+    }
+}

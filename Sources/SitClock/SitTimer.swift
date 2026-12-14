@@ -17,6 +17,11 @@ final class SitTimer: ObservableObject {
     @Published private(set) var roommateLine: String = ""
     /// เหรียญที่เพิ่งได้ (โชว์ +10 แป๊บนึง)
     @Published private(set) var lastReward: (amount: Int, at: Date)? = nil
+    /// โหมดแต่งห้องบนหน้าหลัก (⌘E) และช่องที่เลือกอยู่
+    @Published var editingRoom = false {
+        didSet { if !editingRoom { editingSlot = nil } }
+    }
+    @Published var editingSlot: RoomSlot? = nil
 
     // ค่าตั้งที่ปรับได้ในหน้าตั้งค่า (บันทึกทันทีที่เปลี่ยน)
     @Published var checklistItems: [String] {
@@ -58,11 +63,18 @@ final class SitTimer: ObservableObject {
         self.now = now
         session = SitSession(rules: Self.loadRules(defaults), now: now)
         stats = DailyStats(store: defaults, now: now)
-        room = defaults?.data(forKey: Pref.room).flatMap { try? JSONDecoder().decode(RoomState.self, from: $0) } ?? RoomState()
+        room = RoomState.load(defaults?.data(forKey: Pref.room))
         checklistItems = defaults?.stringArray(forKey: Pref.checklist) ?? SitConfig.defaultChecklist
         alertSound = defaults?.object(forKey: Pref.alertSound) as? Bool ?? true
         hotKeyEnabled = defaults?.object(forKey: Pref.hotKey) as? Bool ?? true
         launchAtLogin = defaults == nil ? false : LoginItem.isEnabled
+
+        // ธีมประเทศเดิม (ไทย ญี่ปุ่น เกาหลี ฝรั่งเศส) กลายเป็นประเทศของห้อง และการ์ดใช้สี "ตามประเทศ"
+        if let theme = defaults?.string(forKey: Pref.theme), let cc = CountryCatalog.legacyThemes[theme] {
+            room.chooseCountry(cc)
+            defaults?.set(Theme.countryID, forKey: Pref.theme)
+            saveRoom()
+        }
     }
 
     private static func loadRules(_ d: UserDefaults?) -> SitRules {
@@ -120,6 +132,19 @@ final class SitTimer: ObservableObject {
     }
 
     func equip(_ id: String) { if room.equip(id) { saveRoom() } }
+    /// คลิกม่าน ไฟ หน้าต่าง โคมไฟ
+    func toggle(_ t: RoomToggle) { room.toggle(t); saveRoom() }
+    /// เลือกประเทศ (ฟรี) = เปลี่ยนวิวและได้ชุดตั้งต้นของประเทศนั้น
+    func chooseCountry(_ id: String) { if room.chooseCountry(id) { saveRoom() } }
+
+    /// เปิด/ปิดโหมดแต่งห้อง ถ้าหน้าหลักปิดอยู่ให้เปิดขึ้นมาก่อน
+    func toggleRoomEditing(open: () -> Void) {
+        if !editingRoom {
+            open()   // หน้าต่าง Window มีได้อันเดียว: เปิดอยู่แล้วก็แค่ดึงขึ้นมาหน้าสุด
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        editingRoom.toggle()
+    }
     func clearSlot(_ slot: RoomSlot) { room.clear(slot); saveRoom() }
 
     private func earn(_ coins: Int, at date: Date) {

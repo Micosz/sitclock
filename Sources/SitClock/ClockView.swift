@@ -1,4 +1,4 @@
-// ClockView — หน้าจอหลัก: นาฬิกาตัวใหญ่ + การ์ดเวลานั่ง + แผงเตือนให้ลุก
+// ClockView — หน้าจอหลัก: ห้องเต็มหน้า + การ์ดนาฬิกามุมขวาบน + แผงเตือนให้ลุกกลางล่าง
 // ทุกขนาดคูณด้วย s (scale) เพื่อให้ย่อ/ขยายหน้าต่างหรือเต็มจอแล้วยังสวย
 
 import SwiftUI
@@ -7,8 +7,7 @@ import SitCore
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
     @Environment(\.openSettings) private var openSettings
-    @Environment(\.openWindow) private var openWindow
-    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.theme) private var themeID = Theme.countryID
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.petEnabled) private var petEnabled = false
     @AppStorage(Pref.pet) private var petID = Pet.cat.id
@@ -18,15 +17,17 @@ struct ClockView: View {
 
     /// บังคับโชว์แถบปุ่ม (ใช้ตอนเรนเดอร์ภาพพรีวิว)
     var forceControls = false
-    /// ใช้ธีมนี้แทนค่าที่ผู้ใช้ตั้งไว้ (ใช้ตอนเรนเดอร์ภาพพรีวิว)
+    /// ใช้ค่าเหล่านี้แทนที่ผู้ใช้ตั้งไว้ (ใช้ตอนเรนเดอร์ภาพพรีวิว)
     var themeOverride: Theme? = nil
     var styleOverride: ClockStyle? = nil
     var petOverride: Pet? = nil
+    /// false = วาดนิ่ง ไม่มี TimelineView (ImageRenderer ต้องการ)
+    var animated = true
 
     // สถานะของหน้าจอ (ใช้ ObservableObject แทน @State เพื่อให้ build ได้ด้วย Command Line Tools อย่างเดียว)
     @StateObject private var ui = ClockUIState()
 
-    private var theme: Theme { themeOverride ?? Theme.named(themeID) }
+    private var theme: Theme { themeOverride ?? Theme.card(themeID, country: sit.room.country) }
     private var style: ClockStyle { styleOverride ?? ClockStyle.named(styleID) }
 
     // แถบปุ่มจะโผล่เมื่อขยับเมาส์ และหายไปเองใน 3 วินาที
@@ -42,62 +43,86 @@ struct ClockView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let s = max(0.45, min(geo.size.width / 760, geo.size.height / 460))
-            ZStack {
-                background
-                motif(s).allowsHitTesting(false)
-                glow(s)
+            let w = geo.size.width, h = geo.size.height
+            let s = max(0.45, min(w / 760, h / 460))
+            let compact = w < 560 || h < 340
 
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    Text(Self.thaiDate.string(from: sit.now))
-                        .font(.system(size: 17 * s, weight: .medium, design: .rounded))
-                        .foregroundStyle(theme.secondary)
-                        .tracking(0.4)
-                    timeDisplay(s)
-                    Spacer().frame(height: (sit.isAlerting ? 14 : 22) * s)
-                    Group {
-                        if sit.isAlerting { standUpPanel(s) } else { sitPanel(s) }
-                    }
-                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                    Spacer(minLength: 0)
-                    Spacer().frame(height: (sit.isAlerting ? 12 : 40) * s) // เว้นที่ให้แถบปุ่ม
-                }
-                .padding(.horizontal, 32 * s)
+            ZStack {
+                RoomScene(room: sit.room, date: sit.now, animated: animated,
+                          editing: sit.editingRoom, selected: sit.editingSlot,
+                          onSelect: { slot in sit.editingSlot = sit.editingSlot == slot ? nil : slot },
+                          onToggle: { sit.toggle($0) })
+                // ตอนเตือนให้ลุก ห้องมืดลงนิดหน่อย
+                Color.black.opacity(sit.isAlerting && !sit.editingRoom ? 0.32 : 0).allowsHitTesting(false)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .overlay(alignment: .bottom) { motifBand(s).allowsHitTesting(false) }
-            // สัตว์เลี้ยงเดินอยู่บนพื้นของหน้าต่าง
+            .frame(width: w, height: h)
+            // สัตว์เลี้ยงเดินอยู่บนพื้นห้อง
             .overlay(alignment: .bottomLeading) {
                 if let pet = petOverride ?? (petEnabled ? Pet.named(petID) : nil) {
-                    PetStage(pet: pet, phase: sit.phase, now: sit.now, theme: theme, scale: s,
-                             width: geo.size.width)
-                        .padding(.bottom, (theme.motif == nil ? 10 : 20) * s)
+                    PetStage(pet: pet, phase: sit.phase, now: sit.now, theme: theme, scale: s, width: w)
+                        .padding(.bottom, 8 * s)
+                }
+            }
+            // การ์ดนาฬิกามุมขวาบน (ตอนแต่งห้องจางลงและคลิกทะลุได้ จะได้เห็นช่องข้างหลัง)
+            .overlay(alignment: .topTrailing) {
+                clockCard(s, compact: compact)
+                    .opacity(sit.editingRoom ? 0.35 : 1)
+                    .allowsHitTesting(!sit.editingRoom)
+                    .frame(width: max(150, w * 0.29))
+                    .padding(.top, 12 * s)
+                    .padding(.trailing, 14 * s)
+            }
+            // ปุ่มเหรียญ + ตั้งค่า มุมซ้ายบน
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 8 * s) {
+                    roomButton(s)
+                    editButton(s)
+                    settingsButton(s)
+                }
+                .opacity(controlsVisible ? 1 : 0.7)
+                .padding(.top, 12 * s)
+                .padding(.leading, max(14 * s, 78))   // เว้นที่ให้ปุ่มสัญญาณไฟของหน้าต่าง
+            }
+            // โหมดแต่งห้อง: แถบบอกวิธีใช้ด้านบน + แผงเลือกแบบเลื่อนขึ้นจากด้านล่าง
+            .overlay(alignment: .top) {
+                if sit.editingRoom {
+                    EditBanner(coins: sit.room.coins) { sit.editingRoom = false }
+                        .padding(.top, compact ? 44 : 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
             .overlay(alignment: .bottom) {
-                controlBar(s)
-                    .opacity(controlsVisible ? 1 : 0)
-                    .offset(y: controlsVisible ? 0 : 10)
-                    .allowsHitTesting(controlsVisible)
-                    .padding(.bottom, 16 * s)
-            }
-            // ปุ่มตั้งค่ามุมขวาบน เห็นตลอด (จางลงตอนไม่ได้ขยับเมาส์)
-            .overlay(alignment: .topTrailing) {
-                HStack(spacing: 8 * s) {
-                    roomButton(s)
-                    settingsButton(s)
+                if sit.editingRoom, let slot = sit.editingSlot {
+                    SlotPicker(slot: slot, width: w - 24, staticLayout: !animated) { sit.editingSlot = nil }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                    .opacity(controlsVisible ? 0.95 : 0.45)
-                    .padding(.top, 12 * s)
-                    .padding(.trailing, 14 * s)
+            }
+            // แผงเตือนกลางล่าง + แถบปุ่ม
+            .overlay(alignment: .bottom) {
+                if !sit.editingRoom {
+                VStack(spacing: 10 * s) {
+                    controlBar(s)
+                        .opacity(controlsVisible ? 1 : 0)
+                        .offset(y: controlsVisible ? 0 : 10)
+                        .allowsHitTesting(controlsVisible)
+                    if sit.isAlerting {
+                        standUpPanel(s, compact: compact)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .padding(.horizontal, 16 * s)
+                .padding(.bottom, 14 * s)
+                }
             }
         }
         .ignoresSafeArea()
         .frame(minWidth: 400, minHeight: 260)
         .foregroundStyle(theme.text)
-        .preferredColorScheme(theme.isDark ? .dark : .light)
         .animation(.easeInOut(duration: 0.6), value: sit.isAlerting)
+        .animation(.easeInOut(duration: 0.25), value: sit.editingRoom)
+        .animation(.easeInOut(duration: 0.25), value: sit.editingSlot)
         .animation(.easeInOut(duration: 0.6), value: themeID)
         .animation(.easeInOut(duration: 0.4), value: styleID)
         .animation(.easeOut(duration: 0.25), value: controlsVisible)
@@ -110,73 +135,65 @@ struct ClockView: View {
         .background(WindowAccessor(alwaysOnTop: alwaysOnTop, showButtons: controlsVisible))
     }
 
-    // MARK: พื้นหลัง
+    // MARK: การ์ดนาฬิกา
 
-    private var background: some View {
-        ZStack {
-            LinearGradient(colors: theme.background, startPoint: .topLeading, endPoint: .bottomTrailing)
-            LinearGradient(colors: theme.alertBackground, startPoint: .topLeading, endPoint: .bottomTrailing)
-                .opacity(sit.isAlerting ? 1 : 0)
-        }
-    }
-
-    /// ลวดลายของธีมประเทศ
-    @ViewBuilder
-    private func motif(_ s: CGFloat) -> some View {
-        switch theme.motif {
-        case .sun(let color)?:
-            Circle().fill(color.opacity(0.08))
-                .frame(width: 320 * s, height: 320 * s)
-                .offset(y: -40 * s)
-        case .yinYang(let top, let bottom)?:
-            Circle()
-                .fill(LinearGradient(stops: [.init(color: top, location: 0.5), .init(color: bottom, location: 0.5)],
-                                     startPoint: .top, endPoint: .bottom))
-                .opacity(0.07)
-                .rotationEffect(.degrees(-30))
-                .frame(width: 320 * s, height: 320 * s)
-                .offset(y: -40 * s)
-        default:
-            EmptyView()
-        }
-    }
-
-    /// แถบธงที่ขอบล่าง (ธีมไทย / ฝรั่งเศส)
-    @ViewBuilder
-    private func motifBand(_ s: CGFloat) -> some View {
-        switch theme.motif {
-        case .stripes(let colors, let weights)?:
-            let total = weights.reduce(0, +)
-            VStack(spacing: 0) {
-                ForEach(colors.indices, id: \.self) { i in
-                    colors[i].frame(height: 14 * s * weights[i] / total)
+    private func clockCard(_ s: CGFloat, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6 * s) {
+            if !compact {
+                Text(Self.thaiDate.string(from: sit.now))
+                    .font(.system(size: 13 * s, weight: .medium, design: .rounded))
+                    .foregroundStyle(theme.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            timeDisplay(s, compact: compact)
+            if !compact { sitSummary(s) }
+            ProgressCapsule(value: sit.progress, color: statusColor, track: theme.text.opacity(0.14), height: 7 * s)
+            if !compact {
+                HStack(spacing: 6 * s) {
+                    Label("ลุกวันนี้ \(sit.breaksToday) ครั้ง", systemImage: "figure.walk")
+                        .font(.system(size: 11 * s, weight: .medium, design: .rounded))
+                        .foregroundStyle(theme.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Spacer(minLength: 0)
+                    if sit.canStandUpNow {
+                        Button { sit.standUpNow() } label: { Label("ลุกเลย", systemImage: "figure.walk") }
+                            .buttonStyle(PillButtonStyle(filled: false, color: statusColor, theme: theme, scale: s * 0.66))
+                            .help("พักตอนนี้เลย (⌘L)")
+                    }
                 }
             }
-        case .tricolor(let colors)?:
-            HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
-                .frame(height: 8 * s)
-        default:
-            EmptyView()
         }
+        .padding(.horizontal, 14 * s)
+        .padding(.vertical, 12 * s)
+        .background(cardBackground(s))
+        .environment(\.colorScheme, theme.isDark ? .dark : .light)
     }
 
-    // แสงฟุ้งด้านหลัง เปลี่ยนสีตามสถานะ และ "หายใจ" ตอนเตือน
-    private func glow(_ s: CGFloat) -> some View {
-        let breathe = sit.phase == .standUp && Int(sit.now.timeIntervalSince1970) % 2 == 0
-        return Circle()
-            .fill(RadialGradient(colors: [statusColor.opacity(theme.isDark ? 0.24 : 0.18), .clear],
-                                 center: .center, startRadius: 0, endRadius: 330 * s))
-            .frame(width: 660 * s, height: 660 * s)
-            .scaleEffect(breathe ? 1.15 : 1)
-            .offset(y: 150 * s)
-            .animation(.easeInOut(duration: 1), value: breathe)
-            .animation(.easeInOut(duration: 0.8), value: statusColor)
-            .allowsHitTesting(false)
+    private func sitSummary(_ s: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4 * s) {
+            Group {
+                switch sit.phase {
+                case .paused: Text("หยุดชั่วคราว")
+                case .standUp: Text("ถึงเวลาลุกแล้ว").foregroundStyle(theme.alert)
+                case .onBreak: Text("พักมา \(Fmt.mmss(sit.breakElapsed))").monospacedDigit()
+                case .sitting: Text("นั่งมาแล้ว \(Int(sit.sittingElapsed / 60)) นาที")
+                }
+            }
+            .fontWeight(.semibold)
+            Spacer(minLength: 4 * s)
+            if sit.phase == .sitting || sit.phase == .paused {
+                (Text("ลุกในอีก ").foregroundStyle(theme.secondary)
+                 + Text(Fmt.mmss(sit.remaining)).monospacedDigit().fontWeight(.semibold))
+            }
+        }
+        .font(.system(size: 12 * s, design: .rounded))
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
     }
 
-    // MARK: นาฬิกา
-
-    private func timeDisplay(_ s: CGFloat) -> some View {
+    private func timeDisplay(_ s: CGFloat, compact: Bool) -> some View {
         let c = Calendar.current.dateComponents([.hour, .minute, .second], from: sit.now)
         var hour = c.hour ?? 0
         let ampm = hour < 12 ? "AM" : "PM"
@@ -186,18 +203,17 @@ struct ClockView: View {
         let ss = String(format: "%02d", c.second ?? 0)
         let colonOn = (c.second ?? 0) % 2 == 0
 
-        // ตอนแผงเตือนขึ้น ย่อนาฬิกาลงให้มีที่ว่าง
-        let k: CGFloat = (sit.isAlerting ? 0.68 : 1) * style.size
+        let k: CGFloat = (compact ? 0.62 : 1) * style.size
         let ink = style.fill(theme: theme, status: statusColor)
 
-        return HStack(alignment: .firstTextBaseline, spacing: 12 * s * k) {
+        return HStack(alignment: .firstTextBaseline, spacing: 6 * s * k) {
             (Text(hh)
              + Text(":").foregroundStyle(ink.opacity(colonOn ? 0.85 : 0.25))
              + Text(mm))
-                .font(.system(size: 172 * s * k, weight: style.weight, design: style.design))
+                .font(.system(size: 64 * s * k, weight: style.weight, design: style.design))
                 .foregroundStyle(ink)
-                .shadow(color: style.glow ? statusColor.opacity(0.75) : .clear, radius: 22 * s)
-                .shadow(color: style.glow ? statusColor.opacity(0.35) : .clear, radius: 6 * s)
+                .shadow(color: style.glow ? statusColor.opacity(0.75) : .clear, radius: 12 * s)
+                .shadow(color: style.glow ? statusColor.opacity(0.35) : .clear, radius: 4 * s)
                 .monospacedDigit()
                 .contentTransition(.numericText())
                 .animation(.snappy, value: mm)
@@ -206,13 +222,13 @@ struct ClockView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if showSeconds {
                         Text(ss)
-                            .font(.system(size: 46 * s * k, weight: style.secondsWeight, design: style.design))
+                            .font(.system(size: 20 * s * k, weight: style.secondsWeight, design: style.design))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .animation(.snappy, value: ss)
                     }
                     if !use24h {
-                        Text(ampm).font(.system(size: 18 * s * k, weight: .semibold, design: style.design))
+                        Text(ampm).font(.system(size: 10 * s * k, weight: .semibold, design: style.design))
                     }
                 }
                 .foregroundStyle(theme.secondary)
@@ -222,92 +238,52 @@ struct ClockView: View {
         .minimumScaleFactor(0.4)
     }
 
-    // MARK: การ์ดเวลานั่ง (ตอนปกติ)
-
-    private func sitPanel(_ s: CGFloat) -> some View {
-        VStack(spacing: 14 * s) {
-            HStack(alignment: .firstTextBaseline) {
-                Label {
-                    Text(sit.phase == .paused ? "หยุดชั่วคราว" : "นั่งมาแล้ว \(Int(sit.sittingElapsed / 60)) นาที")
-                } icon: {
-                    Image(systemName: sit.phase == .paused ? "pause.circle.fill" : "chair.fill")
-                        .foregroundStyle(statusColor)
-                }
-                .font(.system(size: 15 * s, weight: .semibold, design: .rounded))
-
-                Spacer()
-
-                (Text("ลุกในอีก  ").foregroundStyle(theme.secondary)
-                 + Text(Fmt.mmss(sit.remaining)).monospacedDigit().fontWeight(.semibold))
-                    .font(.system(size: 15 * s, design: .rounded))
-
-                // อยากลุกเองก่อนครบเวลา
-                Button { sit.standUpNow() } label: {
-                    Label("ลุกเลย", systemImage: "figure.walk")
-                }
-                .buttonStyle(PillButtonStyle(filled: false, color: statusColor, theme: theme, scale: s * 0.78))
-                .help("พักตอนนี้เลย (⌘L)")
-                .padding(.leading, 6 * s)
-            }
-
-            ProgressCapsule(value: sit.progress, color: statusColor, track: theme.faint, height: 10 * s)
-
-            HStack(spacing: 0) {
-                stat(s, icon: "figure.walk", label: "ลุกวันนี้", value: "\(sit.breaksToday) ครั้ง")
-                Spacer()
-                stat(s, icon: "hourglass", label: "นั่งรวมวันนี้", value: Fmt.hoursMinutes(sit.sittingToday))
-                Spacer()
-                stat(s, icon: "timer", label: "รอบละ", value: "\(sit.durationMinutes) นาที")
-            }
-        }
-        .padding(20 * s)
-        .frame(maxWidth: 560 * s)
-        .background(card(s))
-    }
-
-    private func stat(_ s: CGFloat, icon: String, label: String, value: String) -> some View {
-        HStack(spacing: 6 * s) {
-            Image(systemName: icon).foregroundStyle(theme.secondary)
-            Text(label).foregroundStyle(theme.secondary)
-            Text(value).fontWeight(.semibold)
-        }
-        .font(.system(size: 12.5 * s, design: .rounded))
+    /// การ์ดโปร่งแสง: สีจากธีม + เบลอห้องด้านหลัง อ่านออกทั้งบนผนังสีอ่อนและสีเข้ม
+    private func cardBackground(_ s: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18 * s, style: .continuous)
+        return shape.fill(.ultraThinMaterial)
+            .overlay(shape.fill(LinearGradient(colors: theme.background, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .opacity(0.72))
+            .overlay(shape.strokeBorder(theme.text.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.22), radius: 10 * s, y: 4 * s)
     }
 
     // MARK: แผงเตือนให้ลุก
 
-    private func standUpPanel(_ s: CGFloat) -> some View {
+    private func standUpPanel(_ s: CGFloat, compact: Bool) -> some View {
         let standing = sit.phase == .standUp
-        return VStack(spacing: 16 * s) {
-            HStack(spacing: 16 * s) {
+        return VStack(spacing: 12 * s) {
+            HStack(spacing: 14 * s) {
                 Image(systemName: "figure.walk")
-                    .font(.system(size: 40 * s, weight: .semibold))
+                    .font(.system(size: 32 * s, weight: .semibold))
                     .foregroundStyle(theme.alert)
                     .symbolEffect(.bounce, value: Int(sit.now.timeIntervalSince1970) / 2)
-                VStack(alignment: .leading, spacing: 3 * s) {
+                VStack(alignment: .leading, spacing: 2 * s) {
                     Text(standing ? "ลุกได้แล้ว!" : "พักอยู่ เยี่ยมมาก")
-                        .font(.system(size: 30 * s, weight: .bold, design: .rounded))
-                    Text(standing ? "นั่งครบ \(sit.durationMinutes) นาทีแล้ว ยืดเส้นยืดสายกันหน่อย"
-                                  : "พักมาแล้ว \(Fmt.mmss(sit.breakElapsed))")
-                        .font(.system(size: 14 * s, weight: .medium, design: .rounded))
-                        .foregroundStyle(theme.secondary)
-                        .monospacedDigit()
+                        .font(.system(size: 24 * s, weight: .bold, design: .rounded))
+                    if !compact {
+                        Text(standing ? "นั่งครบ \(sit.durationMinutes) นาทีแล้ว ยืดเส้นยืดสายกันหน่อย"
+                                      : "พักมาแล้ว \(Fmt.mmss(sit.breakElapsed))")
+                            .font(.system(size: 13 * s, weight: .medium, design: .rounded))
+                            .foregroundStyle(theme.secondary)
+                            .monospacedDigit()
+                    }
                 }
                 Spacer(minLength: 0)
             }
 
-            HStack(spacing: 10 * s) {
+            HStack(spacing: 8 * s) {
                 ForEach(Array(sit.checklistItems.enumerated()), id: \.offset) { i, title in
                     if !title.trimmingCharacters(in: .whitespaces).isEmpty {
                         ChecklistChip(title: title, done: sit.isChecked(i),
-                                      theme: theme, scale: s) { sit.toggleCheck(i) }
+                                      theme: theme, scale: s * (compact ? 0.8 : 0.9)) { sit.toggleCheck(i) }
                     }
                 }
                 Spacer(minLength: 0)
             }
 
             HStack(spacing: 10 * s) {
-                if standing, sit.rules.repeatMinutes > 0 {
+                if standing, sit.rules.repeatMinutes > 0, !compact {
                     Text("เตือนอีกครั้งใน \(Fmt.mmss(sit.nextAlertIn))")
                         .font(.system(size: 12 * s, design: .rounded))
                         .foregroundStyle(theme.secondary)
@@ -316,27 +292,21 @@ struct ClockView: View {
                 Spacer(minLength: 0)
                 if standing {
                     Button("รับทราบ ✋") { sit.acknowledge() }
-                        .buttonStyle(PillButtonStyle(filled: false, color: theme.alert, theme: theme, scale: s))
+                        .buttonStyle(PillButtonStyle(filled: false, color: theme.alert, theme: theme, scale: s * 0.9))
                 }
                 Button { sit.backToSeat() } label: {
                     HStack(spacing: 8 * s) {
                         Text("กลับมานั่งแล้ว")
-                        if sit.hotKeyEnabled { Text("⌃⌥S").opacity(0.55) }
+                        if sit.hotKeyEnabled && !compact { Text("⌃⌥S").opacity(0.55) }
                     }
                 }
-                .buttonStyle(PillButtonStyle(filled: true, color: theme.alert, theme: theme, scale: s))
+                .buttonStyle(PillButtonStyle(filled: true, color: theme.alert, theme: theme, scale: s * 0.9))
             }
         }
-        .padding(22 * s)
+        .padding((compact ? 12 : 18) * s)
         .frame(maxWidth: 600 * s)
-        .background(card(s))
-    }
-
-    private func card(_ s: CGFloat) -> some View {
-        RoundedRectangle(cornerRadius: 22 * s, style: .continuous)
-            .fill(theme.faint)
-            .overlay(RoundedRectangle(cornerRadius: 22 * s, style: .continuous)
-                .strokeBorder(theme.text.opacity(0.09), lineWidth: 1))
+        .background(cardBackground(s))
+        .environment(\.colorScheme, theme.isDark ? .dark : .light)
     }
 
     // MARK: แถบปุ่มด้านล่าง
@@ -349,8 +319,10 @@ struct ClockView: View {
         }
         .foregroundStyle(theme.text)
         .padding(5 * s)
+        .background(Capsule().fill(.ultraThinMaterial))
         .background(Capsule().fill(theme.isDark ? Color.black.opacity(0.35) : Color.white.opacity(0.65)))
         .overlay(Capsule().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
+        .environment(\.colorScheme, theme.isDark ? .dark : .light)
     }
 
     @ViewBuilder
@@ -378,27 +350,53 @@ struct ClockView: View {
         }
     }
 
-    /// ปุ่มไปห้อง พร้อมจำนวนเหรียญ
-    private func roomButton(_ s: CGFloat) -> some View {
-        Button { openWindow(id: "room") } label: {
-            HStack(spacing: 5 * s) {
-                Image(systemName: "house.fill")
-                Text("\(sit.room.coins)").monospacedDigit()
-                Text("🪙").font(.system(size: 11 * s))
-                if let r = sit.lastReward, sit.now.timeIntervalSince(r.at) < 6 {
-                    Text("+\(r.amount)").foregroundStyle(.green)
-                }
-            }
+    // MARK: ปุ่มมุมซ้ายบน
+
+    private func chip<Content: View>(_ s: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+        content()
             .font(.system(size: 13 * s, weight: .semibold, design: .rounded))
             .padding(.horizontal, 12 * s)
             .frame(height: 34 * s)
+            .background(Capsule().fill(.ultraThinMaterial))
             .background(Capsule().fill(theme.isDark ? Color.black.opacity(0.3) : Color.white.opacity(0.6)))
             .overlay(Capsule().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
             .contentShape(Capsule())
+            .environment(\.colorScheme, theme.isDark ? .dark : .light)
+    }
+
+    /// ปุ่มเหรียญ (+N ตอนเพิ่งได้) กดแล้วเข้าโหมดแต่งห้อง
+    private func roomButton(_ s: CGFloat) -> some View {
+        Button { sit.editingRoom.toggle() } label: {
+            chip(s) {
+                HStack(spacing: 5 * s) {
+                    Text("🪙").font(.system(size: 12 * s))
+                    Text("\(sit.room.coins)").monospacedDigit()
+                    if let r = sit.lastReward, sit.now.timeIntervalSince(r.at) < 6 {
+                        Text("+\(r.amount)").foregroundStyle(.green)
+                    }
+                }
+            }
         }
         .buttonStyle(.plain)
         .foregroundStyle(theme.text)
-        .help("ห้องของฉัน (⌘E)")
+        .help("เหรียญที่มี · กดเพื่อแต่งห้อง (⌘E)")
+    }
+
+    private func editButton(_ s: CGFloat) -> some View {
+        Button { sit.editingRoom.toggle() } label: {
+            Image(systemName: sit.editingRoom ? "checkmark" : "paintbrush.fill")
+                .font(.system(size: 14 * s, weight: .medium))
+                .frame(width: 34 * s, height: 34 * s)
+                .background(Circle().fill(.ultraThinMaterial))
+                .background(Circle().fill(sit.editingRoom ? Color.accentColor.opacity(0.6)
+                                          : theme.isDark ? Color.black.opacity(0.3) : Color.white.opacity(0.6)))
+                .overlay(Circle().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
+                .contentShape(Circle())
+                .environment(\.colorScheme, theme.isDark ? .dark : .light)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.text)
+        .help(sit.editingRoom ? "แต่งเสร็จแล้ว (⌘E)" : "แต่งห้อง (⌘E)")
     }
 
     private func settingsButton(_ s: CGFloat) -> some View {
@@ -406,9 +404,11 @@ struct ClockView: View {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 15 * s, weight: .medium))
                 .frame(width: 34 * s, height: 34 * s)
+                .background(Circle().fill(.ultraThinMaterial))
                 .background(Circle().fill(theme.isDark ? Color.black.opacity(0.3) : Color.white.opacity(0.6)))
                 .overlay(Circle().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
                 .contentShape(Circle())
+                .environment(\.colorScheme, theme.isDark ? .dark : .light)
         }
         .buttonStyle(.plain)
         .foregroundStyle(theme.text)
@@ -424,7 +424,7 @@ struct ClockView: View {
     }()
 }
 
-/// สถานะชั่วคราวของหน้าจอ (เมาส์ชี้อยู่ไหม, เปิดหน้าตั้งค่าอยู่ไหม)
+/// สถานะชั่วคราวของหน้าจอ (เมาส์ชี้อยู่ไหม)
 final class ClockUIState: ObservableObject {
     @Published var hovering = false
     @Published var lastMove = Date.distantPast

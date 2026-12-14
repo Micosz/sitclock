@@ -14,9 +14,10 @@ struct SitClockApp: App {
             ClockView().environmentObject(sit)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 760, height: 460)
+        .defaultSize(width: 880, height: 540)
         .windowResizability(.contentMinSize)
         .commands {
+            RoomCommands(sit: sit)
             CommandGroup(replacing: .newItem) {}
             CommandMenu("การนั่ง") {
                 Button("ลุกเลย") { sit.standUpNow() }
@@ -34,13 +35,6 @@ struct SitClockApp: App {
             }
         }
 
-        // ห้องของฉัน: เกมแต่งห้อง + ใบเตย
-        Window("ห้องของฉัน", id: "room") {
-            RoomView().environmentObject(sit)
-        }
-        .defaultSize(width: 1080, height: 620)
-        .commands { RoomCommands() }
-
         // หน้าตั้งค่า (⌘,)
         Settings {
             SettingsView().environmentObject(sit)
@@ -55,11 +49,13 @@ struct SitClockApp: App {
     }
 }
 
+/// ⌘E เปิด/ปิดโหมดแต่งห้องบนหน้าหลัก (ถ้าหน้าหลักปิดอยู่ เปิดขึ้นมาก่อน)
 struct RoomCommands: Commands {
+    @ObservedObject var sit: SitTimer
     @Environment(\.openWindow) private var openWindow
     var body: some Commands {
         CommandGroup(after: .windowArrangement) {
-            Button("ห้องของฉัน") { openWindow(id: "room") }
+            Button(sit.editingRoom ? "แต่งห้องเสร็จแล้ว" : "แต่งห้อง") { sit.toggleRoomEditing(open: { openWindow(id: "main") }) }
                 .keyboardShortcut("e")
         }
     }
@@ -67,10 +63,11 @@ struct RoomCommands: Commands {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // โหมดสร้างภาพพรีวิว: SitClock --render-preview <โฟลเดอร์>
+        // โหมดสร้างภาพพรีวิว: SitClock --render-preview <โฟลเดอร์> [--docs]
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--render-preview"), i + 1 < args.count {
-            MainActor.assumeIsolated { PreviewRenderer.run(outputDir: args[i + 1]) }
+            let docsOnly = args.contains("--docs")
+            MainActor.assumeIsolated { PreviewRenderer.run(outputDir: args[i + 1], docsOnly: docsOnly) }
             exit(0)
         }
         SitTimer.shared.start()
@@ -104,9 +101,8 @@ struct MenuBarContent: View {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
-        Button("ห้องของฉัน 🏠 (\(sit.room.coins) 🪙)") {
-            openWindow(id: "room")
-            NSApp.activate(ignoringOtherApps: true)
+        Button(sit.editingRoom ? "แต่งห้องเสร็จแล้ว" : "แต่งห้อง 🏠 (\(sit.room.coins) 🪙)") {
+            sit.toggleRoomEditing(open: { openWindow(id: "main") })
         }
         Divider()
         if sit.canStandUpNow {
