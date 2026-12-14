@@ -17,6 +17,11 @@ final class SitTimer: ObservableObject {
     @Published private(set) var roommateLine: String = ""
     /// เหรียญที่เพิ่งได้ (โชว์ +10 แป๊บนึง)
     @Published private(set) var lastReward: (amount: Int, at: Date)? = nil
+    /// โหมดแต่งห้องบนหน้าหลัก (⌘E) และช่องที่เลือกอยู่
+    @Published var editingRoom = false {
+        didSet { if !editingRoom { editingSlot = nil } }
+    }
+    @Published var editingSlot: RoomSlot? = nil
 
     // ค่าตั้งที่ปรับได้ในหน้าตั้งค่า (บันทึกทันทีที่เปลี่ยน)
     @Published var checklistItems: [String] {
@@ -120,6 +125,15 @@ final class SitTimer: ObservableObject {
     }
 
     func equip(_ id: String) { if room.equip(id) { saveRoom() } }
+
+    /// เปิด/ปิดโหมดแต่งห้อง ถ้าหน้าหลักปิดอยู่ให้เปิดขึ้นมาก่อน
+    func toggleRoomEditing(open: () -> Void) {
+        if !editingRoom {
+            open()   // หน้าต่าง Window มีได้อันเดียว: เปิดอยู่แล้วก็แค่ดึงขึ้นมาหน้าสุด
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        editingRoom.toggle()
+    }
     func clearSlot(_ slot: RoomSlot) { room.clear(slot); saveRoom() }
 
     private func earn(_ coins: Int, at date: Date) {

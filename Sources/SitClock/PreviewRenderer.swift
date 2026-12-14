@@ -18,6 +18,8 @@ enum PreviewRenderer {
         var minute = 32
         var items: [String] = []
         var size = CGSize(width: 960, height: 580)
+        var editing = false
+        var slot: RoomSlot? = nil
     }
 
     static func run(outputDir: String) {
@@ -37,6 +39,10 @@ enum PreviewRenderer {
             Shot(name: "main-small", phase: .sitting, theme: "paper", style: "bold", items: cozy,
                  size: CGSize(width: 400, height: 260)),
             Shot(name: "main-small-standup", phase: .standUp, items: cozy, size: CGSize(width: 400, height: 260)),
+            Shot(name: "edit-mode", phase: .sitting, items: ["wall.sage", "curtain.pink", "right.plant", "rug.cloud"], editing: true),
+            Shot(name: "edit-picker", phase: .sitting, items: ["wall.sage", "curtain.pink", "right.plant", "rug.cloud"],
+                 editing: true, slot: .leftFurniture),
+            Shot(name: "edit-small", phase: .sitting, items: cozy, size: CGSize(width: 400, height: 260), editing: true, slot: .wall),
         ]
         for shot in shots { render(shot, into: dir) }
     }
@@ -45,10 +51,13 @@ enum PreviewRenderer {
         let cal = Calendar(identifier: .gregorian)
         let date = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: shot.hour, minute: shot.minute, second: 8)) ?? Date()
         var room = RoomState()
-        room.earn(9999)
+        room.earn(shot.editing ? 230 : 9999)
         for id in shot.items { room.buy(id) }
+        if shot.editing { room.earn(120 - room.coins) }   // ให้เห็นทั้งของที่ซื้อได้และเหรียญไม่พอ
 
         let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, room: room, at: date)
+        timer.editingRoom = shot.editing
+        timer.editingSlot = shot.slot
         let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme),
                              styleOverride: ClockStyle.named(shot.style),
                              petOverride: shot.pet.map(Pet.named), animated: false)

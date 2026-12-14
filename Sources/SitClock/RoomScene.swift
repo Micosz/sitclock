@@ -56,6 +56,10 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     let room: RoomState
     var date: Date
     var animated = true
+    /// โหมดแต่งห้อง: วาดกรอบเส้นประทุกช่อง แล้วส่งช่องที่คลิกออกไป
+    var editing = false
+    var selected: RoomSlot? = nil
+    var onSelect: (RoomSlot) -> Void = { _ in }
     @ViewBuilder var roommate: () -> Roommate
     @ViewBuilder var bubble: () -> Bubble
 
@@ -101,9 +105,30 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 bubble()
                     .frame(width: w * 0.34, alignment: .leading)
                     .position(x: w * 0.41 + w * 0.17, y: h * 0.38)
+
+                if editing { editFrames(w: w, h: h) }
             }
             .frame(width: w, height: h)
         }
+    }
+
+    // MARK: โหมดแต่ง
+
+    private func editFrames(w: CGFloat, h: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(RoomLayout.editOrder, id: \.self) { slot in
+                ForEach(Array(RoomLayout.frames(slot).enumerated()), id: \.offset) { i, f in
+                    let r = CGRect(x: f.minX * w, y: f.minY * h, width: f.width * w, height: f.height * h)
+                    SlotFrame(title: slot.title, empty: room.equipped(slot) == nil, selected: selected == slot,
+                              showLabel: i == 0, compact: w < 600)
+                        .frame(width: r.width, height: r.height)
+                        .contentShape(Rectangle())
+                        .onTapGesture { onSelect(slot) }
+                        .position(x: r.midX, y: r.midY)
+                }
+            }
+        }
+        .frame(width: w, height: h)
     }
 
     // MARK: ชิ้นส่วน
@@ -299,9 +324,61 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
 }
 
 extension RoomScene where Roommate == EmptyView, Bubble == EmptyView {
-    /// ห้องเปล่าๆ ไม่มีเพื่อนร่วมห้อง (ใช้เป็นพื้นหลังหน้านาฬิกา)
-    init(room: RoomState, date: Date, animated: Bool = true) {
-        self.init(room: room, date: date, animated: animated, roommate: { EmptyView() }, bubble: { EmptyView() })
+    /// ห้องที่ไม่มีเพื่อนร่วมห้อง (ใช้เป็นพื้นหลังหน้านาฬิกา)
+    init(room: RoomState, date: Date, animated: Bool = true,
+         editing: Bool = false, selected: RoomSlot? = nil, onSelect: @escaping (RoomSlot) -> Void = { _ in }) {
+        self.init(room: room, date: date, animated: animated, editing: editing, selected: selected, onSelect: onSelect,
+                  roommate: { EmptyView() }, bubble: { EmptyView() })
+    }
+}
+
+/// ตำแหน่งของแต่ละช่องในห้อง (สัดส่วน 0...1 ของกว้าง/สูง) ใช้ทั้งวาดกรอบในโหมดแต่งและรับคลิก
+enum RoomLayout {
+    /// ลำดับการวาดกรอบ: ช่องใหญ่ก่อน ช่องเล็กทับข้างบน (คลิกโดนช่องเล็กก่อน)
+    static let editOrder: [RoomSlot] = [.wall, .floor, .rug, .view, .curtain, .leftFurniture, .rightFurniture, .wallDecor, .lamp, .sill]
+
+    static func frames(_ slot: RoomSlot) -> [CGRect] {
+        switch slot {
+        case .wall: return [CGRect(x: 0.005, y: 0.005, width: 0.99, height: 0.705)]
+        case .floor: return [CGRect(x: 0.005, y: 0.725, width: 0.99, height: 0.27)]
+        case .view: return [CGRect(x: 0.3, y: 0.1, width: 0.36, height: 0.46)]
+        case .curtain: return [CGRect(x: 0.245, y: 0.065, width: 0.075, height: 0.55), CGRect(x: 0.64, y: 0.065, width: 0.075, height: 0.55)]
+        case .sill: return [CGRect(x: 0.545, y: 0.455, width: 0.09, height: 0.12)]
+        case .wallDecor: return [CGRect(x: 0.065, y: 0.25, width: 0.13, height: 0.19)]
+        case .lamp: return [CGRect(x: 0.155, y: 0.02, width: 0.09, height: 0.17)]
+        case .leftFurniture: return [CGRect(x: 0.015, y: 0.62, width: 0.2, height: 0.3)]
+        case .rightFurniture: return [CGRect(x: 0.785, y: 0.62, width: 0.2, height: 0.3)]
+        case .rug: return [CGRect(x: 0.28, y: 0.79, width: 0.44, height: 0.17)]
+        }
+    }
+}
+
+/// กรอบเส้นประของช่องหนึ่งในโหมดแต่ง พร้อมป้ายชื่อ
+struct SlotFrame: View {
+    let title: String
+    let empty: Bool
+    let selected: Bool
+    var showLabel = true
+    var compact = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            shape.fill(Color.accentColor.opacity(selected ? 0.22 : 0.04))
+            shape.strokeBorder(Color.black.opacity(0.35), style: StrokeStyle(lineWidth: selected ? 3.5 : 2.5, dash: [6, 4]))
+            shape.strokeBorder(selected ? Color.accentColor : Color.white,
+                               style: StrokeStyle(lineWidth: selected ? 2 : 1.3, dash: [6, 4]))
+            if showLabel {
+                Text(empty ? "\(title) · ว่าง" : title)
+                    .font(.system(size: compact ? 9 : 11, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().fill(selected ? Color.accentColor : Color.black.opacity(0.6)))
+                    .foregroundStyle(.white)
+                    .padding(4)
+            }
+        }
     }
 }
 

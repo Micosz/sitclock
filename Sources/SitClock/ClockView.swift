@@ -7,7 +7,6 @@ import SitCore
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
     @Environment(\.openSettings) private var openSettings
-    @Environment(\.openWindow) private var openWindow
     @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.petEnabled) private var petEnabled = false
@@ -49,9 +48,12 @@ struct ClockView: View {
             let compact = w < 560 || h < 340
 
             ZStack {
-                RoomScene(room: sit.room, date: sit.now, animated: animated)
+                RoomScene(room: sit.room, date: sit.now, animated: animated,
+                          editing: sit.editingRoom, selected: sit.editingSlot) { slot in
+                    sit.editingSlot = sit.editingSlot == slot ? nil : slot
+                }
                 // ตอนเตือนให้ลุก ห้องมืดลงนิดหน่อย
-                Color.black.opacity(sit.isAlerting ? 0.32 : 0).allowsHitTesting(false)
+                Color.black.opacity(sit.isAlerting && !sit.editingRoom ? 0.32 : 0).allowsHitTesting(false)
             }
             .frame(width: w, height: h)
             // สัตว์เลี้ยงเดินอยู่บนพื้นห้อง
@@ -61,9 +63,11 @@ struct ClockView: View {
                         .padding(.bottom, 8 * s)
                 }
             }
-            // การ์ดนาฬิกามุมขวาบน
+            // การ์ดนาฬิกามุมขวาบน (ตอนแต่งห้องจางลงและคลิกทะลุได้ จะได้เห็นช่องข้างหลัง)
             .overlay(alignment: .topTrailing) {
                 clockCard(s, compact: compact)
+                    .opacity(sit.editingRoom ? 0.35 : 1)
+                    .allowsHitTesting(!sit.editingRoom)
                     .frame(width: max(150, w * 0.29))
                     .padding(.top, 12 * s)
                     .padding(.trailing, 14 * s)
@@ -72,14 +76,32 @@ struct ClockView: View {
             .overlay(alignment: .topLeading) {
                 HStack(spacing: 8 * s) {
                     roomButton(s)
+                    editButton(s)
                     settingsButton(s)
                 }
                 .opacity(controlsVisible ? 1 : 0.7)
                 .padding(.top, 12 * s)
                 .padding(.leading, max(14 * s, 78))   // เว้นที่ให้ปุ่มสัญญาณไฟของหน้าต่าง
             }
+            // โหมดแต่งห้อง: แถบบอกวิธีใช้ด้านบน + แผงเลือกแบบเลื่อนขึ้นจากด้านล่าง
+            .overlay(alignment: .top) {
+                if sit.editingRoom {
+                    EditBanner(coins: sit.room.coins) { sit.editingRoom = false }
+                        .padding(.top, compact ? 44 : 10)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if sit.editingRoom, let slot = sit.editingSlot {
+                    SlotPicker(slot: slot, width: w - 24, staticLayout: !animated) { sit.editingSlot = nil }
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 10)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
             // แผงเตือนกลางล่าง + แถบปุ่ม
             .overlay(alignment: .bottom) {
+                if !sit.editingRoom {
                 VStack(spacing: 10 * s) {
                     controlBar(s)
                         .opacity(controlsVisible ? 1 : 0)
@@ -92,12 +114,15 @@ struct ClockView: View {
                 }
                 .padding(.horizontal, 16 * s)
                 .padding(.bottom, 14 * s)
+                }
             }
         }
         .ignoresSafeArea()
         .frame(minWidth: 400, minHeight: 260)
         .foregroundStyle(theme.text)
         .animation(.easeInOut(duration: 0.6), value: sit.isAlerting)
+        .animation(.easeInOut(duration: 0.25), value: sit.editingRoom)
+        .animation(.easeInOut(duration: 0.25), value: sit.editingSlot)
         .animation(.easeInOut(duration: 0.6), value: themeID)
         .animation(.easeInOut(duration: 0.4), value: styleID)
         .animation(.easeOut(duration: 0.25), value: controlsVisible)
@@ -339,9 +364,9 @@ struct ClockView: View {
             .environment(\.colorScheme, theme.isDark ? .dark : .light)
     }
 
-    /// ปุ่มเหรียญ (+N ตอนเพิ่งได้)
+    /// ปุ่มเหรียญ (+N ตอนเพิ่งได้) กดแล้วเข้าโหมดแต่งห้อง
     private func roomButton(_ s: CGFloat) -> some View {
-        Button { openWindow(id: "room") } label: {
+        Button { sit.editingRoom.toggle() } label: {
             chip(s) {
                 HStack(spacing: 5 * s) {
                     Text("🪙").font(.system(size: 12 * s))
@@ -354,7 +379,24 @@ struct ClockView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(theme.text)
-        .help("ห้องของฉัน (⌘E)")
+        .help("เหรียญที่มี · กดเพื่อแต่งห้อง (⌘E)")
+    }
+
+    private func editButton(_ s: CGFloat) -> some View {
+        Button { sit.editingRoom.toggle() } label: {
+            Image(systemName: sit.editingRoom ? "checkmark" : "paintbrush.fill")
+                .font(.system(size: 14 * s, weight: .medium))
+                .frame(width: 34 * s, height: 34 * s)
+                .background(Circle().fill(.ultraThinMaterial))
+                .background(Circle().fill(sit.editingRoom ? Color.accentColor.opacity(0.6)
+                                          : theme.isDark ? Color.black.opacity(0.3) : Color.white.opacity(0.6)))
+                .overlay(Circle().strokeBorder(theme.text.opacity(0.1), lineWidth: 1))
+                .contentShape(Circle())
+                .environment(\.colorScheme, theme.isDark ? .dark : .light)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(theme.text)
+        .help(sit.editingRoom ? "แต่งเสร็จแล้ว (⌘E)" : "แต่งห้อง (⌘E)")
     }
 
     private func settingsButton(_ s: CGFloat) -> some View {
