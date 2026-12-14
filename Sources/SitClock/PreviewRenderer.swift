@@ -75,6 +75,7 @@ enum PreviewRenderer {
             Shot(name: "edit-small", phase: .sitting, items: cozy, size: CGSize(width: 400, height: 260), editing: true, slot: .wall),
         ]
         for shot in shots { render(shot, into: dir) }
+        renderViewStrips(into: dir)
     }
 
     private static func render(_ shot: Shot, into dir: URL) {
@@ -97,6 +98,24 @@ enum PreviewRenderer {
             .environmentObject(timer)
             .frame(width: shot.size.width, height: shot.size.height)
         write(view, size: shot.size, name: shot.name, into: dir)
+    }
+
+    /// วิวของแต่ละประเทศ กลางวัน เย็น กลางคืน เรียงกัน (ไว้ตรวจด้วยตา)
+    private static func renderViewStrips(into dir: URL) {
+        let cal = Calendar.current
+        let base = cal.startOfDay(for: Date())
+        for c in CountryCatalog.all {
+            let strip = HStack(spacing: 8) {
+                ForEach([11, 18, 22], id: \.self) { hour in
+                    WindowScene(viewID: c.viewID, date: base.addingTimeInterval(Double(hour) * 3600 + 600), animated: false)
+                        .frame(width: 320, height: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            .padding(8)
+            .background(Color(white: 0.15))
+            write(strip, size: CGSize(width: 992, height: 236), name: "view-\(c.id)", into: dir)
+        }
     }
 
     private static func write<V: View>(_ content: V, size: CGSize, name: String, into dir: URL) {

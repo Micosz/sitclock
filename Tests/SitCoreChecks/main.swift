@@ -335,6 +335,14 @@ do { // catalog ครบ
         check(!c.name.isEmpty && !c.flag.isEmpty, "\(c.name): มีชื่อไทยและธง")
     }
     check(Set(all.map(\.continent)) == Set(Continent.allCases), "มีประเทศครบทุกทวีป")
+    check(all.count == 25, "มีครบ 25 ประเทศ (มี \(all.count))")
+    let expect: [Continent: Set<String>] = [
+        .asia: ["th", "jp", "id", "kr", "cn", "vn", "sg", "in"],
+        .europe: ["gb", "ch", "is", "fr", "it", "es", "de", "nl", "gr"],
+        .middleEastAfrica: ["eg", "tr"], .americas: ["us", "br", "ca", "mx"], .oceania: ["nz", "au"],
+    ]
+    for (c, ids) in expect { check(Set(CountryCatalog.countries(in: c).map(\.id)) == ids, "\(c.title): ประเทศอยู่ทวีปถูก") }
+    check(all.allSatisfy { ![.bigLeft, .bigRight, .table].contains(RoomCatalog.item($0.signatureID)!.slot) }, "ของประจำชาติไม่อยู่ช่องเฟอร์นิเจอร์ใหญ่")
     check(Set(CountryCatalog.legacyViews.values).allSatisfy { CountryCatalog.country($0) != nil }, "วิวเดิมแปลงเป็นประเทศที่มีจริง")
     check(CountryCatalog.country("th")?.viewID == "view.bangkok", "ไทย = ริมเจ้าพระยา")
 }
