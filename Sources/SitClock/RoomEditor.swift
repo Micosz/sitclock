@@ -67,11 +67,30 @@ struct SlotPicker: View {
 
     @ViewBuilder
     private var cards: some View {
-        if slot.canBeEmpty {
+        if slot == .view {
+            // ประเทศแบ่งตามทวีป เลือกได้ฟรีทุกประเทศ
+            ForEach(Continent.allCases, id: \.self) { continent in
+                let list = CountryCatalog.countries(in: continent)
+                if !list.isEmpty {
+                    Text(continent.title)
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 14)
+                    ForEach(list) { c in
+                        CountryCard(country: c, selected: sit.room.country == c, date: sit.now) { sit.chooseCountry(c.id) }
+                            .fixedSize()
+                    }
+                }
+            }
+        } else if slot.canBeEmpty {
             EmptyCard(selected: sit.room.equipped(slot) == nil) { sit.clearSlot(slot) }.fixedSize()
         }
+        if slot != .view {
         ForEach(staticLayout ? Array(items.prefix(7)) : items) { item in
             ItemCard(item: item, room: sit.room, date: sit.now) { tap(item) }.fixedSize()
+        }
         }
     }
 
@@ -109,6 +128,37 @@ private struct EmptyCard: View {
 
 private let cardShape = RoundedRectangle(cornerRadius: 10, style: .continuous)
 
+/// การ์ดประเทศ: วิว + ธง + ชื่อ (ฟรีทุกประเทศ)
+private struct CountryCard: View {
+    let country: Country
+    let selected: Bool
+    let date: Date
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                WindowScene(viewID: country.viewID, date: date, animated: false)
+                    .frame(width: 92, height: 58)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Text("\(country.flag) \(country.name)").font(.system(size: 11, weight: .medium))
+                    .lineLimit(1).minimumScaleFactor(0.6).frame(width: 92)
+                Group {
+                    if selected { Label("ใส่อยู่", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                    else { Text("ฟรี · ได้ชุดประเทศ").foregroundStyle(.secondary) }
+                }
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(6)
+            .background(cardShape.fill(Color.primary.opacity(selected ? 0.1 : 0.04)))
+            .overlay(cardShape.strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .help("เลือก\(country.name): เปลี่ยนวิว และได้ผนัง พื้น ม่าน และของประจำชาติ")
+    }
+}
+
 /// การ์ดของหนึ่งชิ้น: ใส่อยู่ / มีแล้ว / ราคา / เหรียญยังขาดอีกเท่าไร
 struct ItemCard: View {
     let item: RoomItem
@@ -131,7 +181,10 @@ struct ItemCard: View {
                 Group {
                     if placed { Label("ใส่อยู่", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                     else if owned { Text("มีแล้ว").foregroundStyle(.secondary) }
-                    else if item.price == 0 { Text("ฟรี").foregroundStyle(.green) }
+                    else if item.price == 0 {
+                        Text(item.country.flatMap { CountryCatalog.country($0) }.map { "ฟรี · ชุด\($0.flag)" } ?? "ฟรี")
+                            .foregroundStyle(.green)
+                    }
                     else if affordable { Text("🪙 \(item.price)") }
                     else { Text("🪙 \(item.price) · ขาดอีก \(item.price - room.coins)").foregroundStyle(Color.red.opacity(0.85)) }
                 }

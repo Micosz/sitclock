@@ -68,6 +68,13 @@ final class SitTimer: ObservableObject {
         alertSound = defaults?.object(forKey: Pref.alertSound) as? Bool ?? true
         hotKeyEnabled = defaults?.object(forKey: Pref.hotKey) as? Bool ?? true
         launchAtLogin = defaults == nil ? false : LoginItem.isEnabled
+
+        // ธีมประเทศเดิม (ไทย ญี่ปุ่น เกาหลี ฝรั่งเศส) กลายเป็นประเทศของห้อง และการ์ดใช้สี "ตามประเทศ"
+        if let theme = defaults?.string(forKey: Pref.theme), let cc = CountryCatalog.legacyThemes[theme] {
+            room.chooseCountry(cc)
+            defaults?.set(Theme.countryID, forKey: Pref.theme)
+            saveRoom()
+        }
     }
 
     private static func loadRules(_ d: UserDefaults?) -> SitRules {
@@ -125,6 +132,8 @@ final class SitTimer: ObservableObject {
     }
 
     func equip(_ id: String) { if room.equip(id) { saveRoom() } }
+    /// เลือกประเทศ (ฟรี) = เปลี่ยนวิวและได้ชุดตั้งต้นของประเทศนั้น
+    func chooseCountry(_ id: String) { if room.chooseCountry(id) { saveRoom() } }
 
     /// เปิด/ปิดโหมดแต่งห้อง ถ้าหน้าหลักปิดอยู่ให้เปิดขึ้นมาก่อน
     func toggleRoomEditing(open: () -> Void) {

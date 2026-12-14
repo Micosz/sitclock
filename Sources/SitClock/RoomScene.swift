@@ -3,55 +3,6 @@
 import SwiftUI
 import SitCore
 
-/// สีและลวดลายของผนัง พื้น ม่าน พรม
-enum RoomPalette {
-    static func wall(_ id: String?) -> (base: RGB, accent: RGB) {
-        switch id {
-        case "wall.cream": return (RGB(0.97, 0.92, 0.82), RGB(0.9, 0.84, 0.72))
-        case "wall.sage": return (RGB(0.74, 0.82, 0.72), RGB(0.66, 0.75, 0.64))
-        case "wall.blush": return (RGB(0.97, 0.84, 0.81), RGB(0.92, 0.76, 0.74))
-        case "wall.sky": return (RGB(0.79, 0.88, 0.96), RGB(0.7, 0.81, 0.92))
-        case "wall.navy": return (RGB(0.2, 0.26, 0.4), RGB(0.16, 0.21, 0.33))
-        case "wall.stripes": return (RGB(0.97, 0.93, 0.86), RGB(0.86, 0.78, 0.9))
-        case "wall.wood": return (RGB(0.74, 0.57, 0.4), RGB(0.6, 0.45, 0.3))
-        case "wall.brick": return (RGB(0.72, 0.4, 0.32), RGB(0.86, 0.8, 0.74))
-        case "wall.stars": return (RGB(0.16, 0.2, 0.36), RGB(1, 0.88, 0.5))
-        default: return (RGB(0.95, 0.94, 0.92), RGB(0.88, 0.87, 0.85))
-        }
-    }
-
-    static func floor(_ id: String?) -> (base: RGB, accent: RGB) {
-        switch id {
-        case "floor.walnut": return (RGB(0.47, 0.32, 0.22), RGB(0.38, 0.25, 0.17))
-        case "floor.tiles": return (RGB(0.92, 0.91, 0.88), RGB(0.55, 0.68, 0.74))
-        case "floor.carpet": return (RGB(0.62, 0.57, 0.66), RGB(0.57, 0.52, 0.61))
-        case "floor.tatami": return (RGB(0.8, 0.79, 0.57), RGB(0.3, 0.42, 0.32))
-        case "floor.marble": return (RGB(0.93, 0.93, 0.94), RGB(0.75, 0.75, 0.78))
-        default: return (RGB(0.82, 0.66, 0.46), RGB(0.72, 0.56, 0.38))
-        }
-    }
-
-    static func curtain(_ id: String?) -> RGB {
-        switch id {
-        case "curtain.sheer": return RGB(1, 1, 1)
-        case "curtain.pink": return RGB(0.96, 0.7, 0.76)
-        case "curtain.navy": return RGB(0.22, 0.28, 0.45)
-        case "curtain.vines": return RGB(0.6, 0.75, 0.55)
-        default: return RGB(0.88, 0.8, 0.68)
-        }
-    }
-
-    static func rug(_ id: String?) -> (base: RGB, accent: RGB) {
-        switch id {
-        case "rug.pink": return (RGB(0.96, 0.72, 0.77), RGB(1, 0.85, 0.88))
-        case "rug.stripes": return (RGB(0.4, 0.6, 0.75), RGB(0.95, 0.9, 0.8))
-        case "rug.cloud": return (RGB(0.98, 0.98, 1), RGB(0.88, 0.9, 0.96))
-        case "rug.persian": return (RGB(0.58, 0.16, 0.18), RGB(0.9, 0.72, 0.36))
-        default: return (RGB(0.9, 0.82, 0.7), RGB(0.82, 0.73, 0.6))
-        }
-    }
-}
-
 struct RoomScene<Roommate: View, Bubble: View>: View {
     let room: RoomState
     var date: Date
@@ -281,17 +232,16 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     // MARK: ลวดลาย (Canvas)
 
     private func paintWall(_ ctx: GraphicsContext, _ r: CGRect) {
-        let id = room.equipped(.wall)?.id
-        let p = RoomPalette.wall(id)
+        let p = RoomPalette.wall(room.equipped(.wall)?.id)
         ctx.fill(Path(r), with: .color(p.base.color))
-        switch id {
-        case "wall.stripes":
+        switch p.pattern {
+        case .stripes:
             var x = 0.0
             while x < r.width { ctx.fill(Path(CGRect(x: x, y: 0, width: 14, height: r.height)), with: .color(p.accent.color.opacity(0.6))); x += 40 }
-        case "wall.wood":
+        case .wood:
             var x = 0.0
             while x < r.width { ctx.fill(Path(CGRect(x: x, y: 0, width: 1.5, height: r.height)), with: .color(p.accent.color)); x += 26 }
-        case "wall.brick":
+        case .brick:
             let bh = 16.0, bw = 40.0
             var row = 0
             var y = 0.0
@@ -301,12 +251,52 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 while x < r.width { ctx.fill(Path(CGRect(x: x, y: y, width: 2, height: bh)), with: .color(p.accent.color)); x += bw }
                 y += bh; row += 1
             }
-        case "wall.stars":
+        case .stars:
             for i in 0..<40 {
                 let x = rnd(i, 200) * r.width, y = rnd(i, 201) * r.height
                 ctx.draw(Text("✦").font(.system(size: 6 + 6 * rnd(i, 202))).foregroundColor(p.accent.color.opacity(0.7)), at: CGPoint(x: x, y: y))
             }
-        default:
+        case .grid: // โชจิ / ไม้ครึ่งปูน
+            let cell = 46.0
+            var x = 0.0
+            while x < r.width { ctx.fill(Path(CGRect(x: x, y: 0, width: 3, height: r.height)), with: .color(p.accent.color)); x += cell }
+            var y = 0.0
+            while y < r.height { ctx.fill(Path(CGRect(x: 0, y: y, width: r.width, height: 3)), with: .color(p.accent.color)); y += cell * 1.4 }
+        case .dots: // ลายดอกเล็กๆ
+            let gap = 34.0
+            var row = 0, y = 14.0
+            while y < r.height {
+                var x = row % 2 == 0 ? 10.0 : 10 + gap / 2
+                while x < r.width {
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - 3, y: y - 3, width: 6, height: 6)), with: .color(p.accent.color.opacity(0.7)))
+                    x += gap
+                }
+                y += gap * 0.8; row += 1
+            }
+        case .tiles: // กระเบื้องลายครึ่งล่างของผนัง
+            let s = 22.0, top = r.height * 0.55
+            var y = top, row = 0
+            while y < r.maxY {
+                var x = 0.0, col = 0
+                while x < r.width {
+                    let tile = CGRect(x: x + 1, y: y + 1, width: s - 2, height: s - 2)
+                    ctx.fill(Path(tile), with: .color(p.accent.color.opacity((row + col) % 2 == 0 ? 0.75 : 0.35)))
+                    ctx.fill(Path(ellipseIn: tile.insetBy(dx: 6, dy: 6)), with: .color(p.base.color.opacity(0.8)))
+                    x += s; col += 1
+                }
+                y += s; row += 1
+            }
+        case .wainscot: // ผนังบัวครึ่งล่าง
+            let top = r.height * 0.62
+            ctx.fill(Path(CGRect(x: 0, y: top, width: r.width, height: r.height - top)), with: .color(p.accent.color.opacity(0.55)))
+            ctx.fill(Path(CGRect(x: 0, y: top, width: r.width, height: 4)), with: .color(Color.white.opacity(0.6)))
+            var x = 18.0
+            while x < r.width - 60 {
+                ctx.stroke(Path(roundedRect: CGRect(x: x, y: top + 14, width: 60, height: r.height - top - 30), cornerRadius: 2),
+                           with: .color(Color.white.opacity(0.35)), lineWidth: 1.5)
+                x += 80
+            }
+        case .plain:
             break
         }
         // บัวผนัง
@@ -315,11 +305,10 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     }
 
     private func paintFloor(_ ctx: GraphicsContext, _ r: CGRect) {
-        let id = room.equipped(.floor)?.id
-        let p = RoomPalette.floor(id)
+        let p = RoomPalette.floor(room.equipped(.floor)?.id)
         ctx.fill(Path(r), with: .color(p.base.color))
-        switch id {
-        case "floor.tiles":
+        switch p.pattern {
+        case .tiles:
             let s = 34.0
             var y = r.minY, row = 0
             while y < r.maxY {
@@ -330,15 +319,15 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 }
                 y += s; row += 1
             }
-        case "floor.carpet":
+        case .carpet:
             break
-        case "floor.tatami":
+        case .tatami:
             var x = 0.0
             while x < r.width {
                 ctx.stroke(Path(CGRect(x: x, y: r.minY + 3, width: 110, height: r.height - 6)), with: .color(p.accent.color), lineWidth: 3)
                 x += 110
             }
-        case "floor.marble":
+        case .marble:
             for i in 0..<8 {
                 var path = Path()
                 let x0 = rnd(i, 210) * r.width
@@ -346,7 +335,21 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 path.addCurve(to: CGPoint(x: x0 + 80, y: r.maxY), control1: CGPoint(x: x0 + 40, y: r.minY + 20), control2: CGPoint(x: x0 - 10, y: r.maxY - 20))
                 ctx.stroke(path, with: .color(p.accent.color.opacity(0.6)), lineWidth: 0.8)
             }
-        default: // พื้นไม้
+        case .herringbone: // ปาร์เกต์ก้างปลา
+            let bw = 30.0, bh = 10.0
+            var y = r.minY, row = 0
+            while y < r.maxY {
+                var x = row % 2 == 0 ? 0.0 : -bw / 2
+                while x < r.width {
+                    var path = Path()
+                    path.move(to: CGPoint(x: x, y: y + bh)); path.addLine(to: CGPoint(x: x + bw / 2, y: y))
+                    path.addLine(to: CGPoint(x: x + bw, y: y + bh))
+                    ctx.stroke(path, with: .color(p.accent.color), lineWidth: 1)
+                    x += bw
+                }
+                y += bh; row += 1
+            }
+        case .planks:
             var y = r.minY, row = 0
             while y < r.maxY {
                 ctx.fill(Path(CGRect(x: 0, y: y, width: r.width, height: 1)), with: .color(p.accent.color))

@@ -14,7 +14,7 @@ public enum RoomSlot: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .view: return "วิว"
+        case .view: return "ประเทศ (วิว)"
         case .curtain: return "ม่าน"
         case .sill: return "ขอบหน้าต่าง"
         case .windowPlant: return "กระถางแขวน"
@@ -63,35 +63,26 @@ public struct RoomItem: Identifiable, Equatable, Sendable {
     public let slot: RoomSlot
     public let price: Int
     public let emoji: String?     // ของที่วาดด้วย emoji (วิว ผนัง พื้น พรม วาดเอง)
+    /// ของในชุดประเทศ (ได้มาตอนเลือกประเทศนั้น)
+    public let country: String?
 
-    public init(_ id: String, _ name: String, _ slot: RoomSlot, _ price: Int, _ emoji: String? = nil) {
-        self.id = id; self.name = name; self.slot = slot; self.price = price; self.emoji = emoji
+    public init(_ id: String, _ name: String, _ slot: RoomSlot, _ price: Int, _ emoji: String? = nil, country: String? = nil) {
+        self.id = id; self.name = name; self.slot = slot; self.price = price; self.emoji = emoji; self.country = country
     }
 }
 
 public enum RoomCatalog {
     public static let items: [RoomItem] = views + walls + floors + curtains + sills + windowPlants
         + wallLeft + wallRight + shelves + ceiling + rugs + bigLeft + bigRight + tables + cornerLeft + cornerRight
+        + CountryCatalog.items
 
     public static func item(_ id: String) -> RoomItem? { byID[id] }
     public static func items(in slot: RoomSlot) -> [RoomItem] { items.filter { $0.slot == slot } }
 
     private static let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
 
-    static let views: [RoomItem] = [
-        .init("view.city", "คอนโดกลางเมือง", .view, 0),
-        .init("view.countryside", "บ้านทุ่งนา", .view, 100),
-        .init("view.bangkok", "ริมเจ้าพระยา", .view, 120),
-        .init("view.beach", "บ้านริมทะเล", .view, 150),
-        .init("view.mountain", "กระท่อมบนดอย", .view, 150),
-        .init("view.rainforest", "บ้านในป่าฝน", .view, 180),
-        .init("view.snow", "กระท่อมหิมะ", .view, 200),
-        .init("view.tokyo", "สตูดิโอโตเกียว", .view, 220),
-        .init("view.desert", "โอเอซิสกลางทะเลทราย", .view, 220),
-        .init("view.aurora", "บ้านแสงเหนือ", .view, 300),
-        .init("view.underwater", "ห้องใต้ทะเล", .view, 350),
-        .init("view.space", "สถานีอวกาศ", .view, 400),
-    ]
+    /// วิวนอกหน้าต่าง = ประเทศ เลือกได้ฟรีทุกประเทศ
+    static let views: [RoomItem] = CountryCatalog.all.map { RoomItem($0.viewID, "\($0.flag) \($0.name)", .view, 0) }
     static let walls: [RoomItem] = [
         .init("wall.white", "ผนังขาว", .wall, 0),
         .init("wall.cream", "ครีมอุ่น", .wall, 20),
@@ -228,8 +219,10 @@ public struct RoomState: Codable, Equatable, Sendable {
         equipped = Self.starterEquipped
     }
 
-    /// ของราคา 0 มีให้ตั้งแต่แรก = ห้องเปล่า ผนังขาว พื้นไม้
-    private static var starterOwned: Set<String> { Set(RoomCatalog.items.filter { $0.price == 0 }.map(\.id)) }
+    /// ของราคา 0 (ที่ไม่ใช่ชุดประเทศ) มีให้ตั้งแต่แรก = ห้องเปล่า ผนังขาว พื้นไม้ และวิวทุกประเทศ
+    private static var starterOwned: Set<String> {
+        Set(RoomCatalog.items.filter { $0.price == 0 && $0.country == nil }.map(\.id))
+    }
     private static var starterEquipped: [RoomSlot: String] {
         [.view: "view.city", .wall: "wall.white", .floor: "floor.oak"]
     }
@@ -237,6 +230,22 @@ public struct RoomState: Codable, Equatable, Sendable {
     public func owns(_ id: String) -> Bool { owned.contains(id) }
     public func equipped(_ slot: RoomSlot) -> RoomItem? { equipped[slot].flatMap(RoomCatalog.item) }
     public var viewID: String { equipped[.view] ?? "view.city" }
+    /// ประเทศปัจจุบัน (ตามวิวนอกหน้าต่าง)
+    public var country: Country? { CountryCatalog.country(forView: viewID) }
+
+    /// เลือกประเทศ (ฟรี): ตั้งวิว แล้วใส่ชุดตั้งต้นทับ ผนัง พื้น ม่าน และของประจำชาติ
+    /// ของในชุดเข้าไปอยู่ในของที่มีแล้ว (ใช้กับประเทศอื่นได้) ช่องอื่นที่แต่งไว้ไม่ถูกแตะ
+    @discardableResult
+    public mutating func chooseCountry(_ id: String) -> Bool {
+        guard let c = CountryCatalog.country(id) else { return false }
+        equipped[.view] = c.viewID
+        for itemID in c.starterSet {
+            guard let item = RoomCatalog.item(itemID) else { continue }
+            owned.insert(itemID)
+            equipped[item.slot] = itemID
+        }
+        return true
+    }
 
     public mutating func earn(_ amount: Int) {
         guard amount > 0 else { return }
@@ -284,8 +293,13 @@ public struct RoomState: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         coins = max(0, (try? c.decodeIfPresent(Int.self, forKey: .coins)) ?? Self.startingCoins)
         totalEarned = max(0, (try? c.decodeIfPresent(Int.self, forKey: .totalEarned)) ?? 0)
+        let version = (try? c.decodeIfPresent(Int.self, forKey: .version)) ?? 1
         let ownedIDs = (try? c.decodeIfPresent([String].self, forKey: .owned)) ?? []
         owned = Self.starterOwned.union(ownedIDs.filter { RoomCatalog.item($0) != nil })
+        // รุ่น 1: วิวเคยต้องซื้อ ตอนนี้ฟรีหมด คืนเหรียญเต็มจำนวน
+        if version < 2 {
+            coins += Set(ownedIDs).reduce(0) { $0 + (CountryCatalog.legacyViewPrices[$1] ?? 0) }
+        }
 
         // รุ่น 2 เก็บเป็น {"ช่อง": "ของ"} ส่วนรุ่น 1 (Dictionary ที่ key เป็น enum) เก็บเป็น ["ช่อง", "ของ", ...]
         var pairs: [(String, String)] = []
@@ -296,8 +310,11 @@ public struct RoomState: Codable, Equatable, Sendable {
         }
         // วางของตามช่องใน catalog ปัจจุบัน: ของจากช่องเดิมที่ถูกแยก/เปลี่ยนชื่อ จะย้ายไปช่องใหม่ที่ตรงกันเอง
         var eq = Self.starterEquipped
-        for (_, id) in pairs {
-            guard let item = RoomCatalog.item(id), owned.contains(id) || item.price == 0 else { continue }
+        for (_, raw) in pairs {
+            // วิวเดิมที่ตัดทิ้ง (ใต้น้ำ อวกาศ) กลายเป็นไทย
+            let id = raw.hasPrefix("view.") && RoomCatalog.item(raw) == nil
+                ? CountryCatalog.legacyViews[raw].flatMap { CountryCatalog.country($0) }?.viewID ?? raw : raw
+            guard let item = RoomCatalog.item(id), owned.contains(id) else { continue }
             eq[item.slot] = id
         }
         equipped = eq

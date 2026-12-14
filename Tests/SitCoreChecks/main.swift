@@ -225,7 +225,7 @@ do {
     check(r.coins == RoomState.startingCoins, "เริ่มต้นมีเหรียญ")
     check(r.viewID == "view.city" && r.equipped(.wall)?.id == "wall.white" && r.equipped(.floor)?.id == "floor.oak", "ห้องเปล่าเริ่มต้น")
     check(r.equipped(.bigLeft) == nil, "ยังไม่มีเฟอร์นิเจอร์")
-    check(r.buy("view.space") == .notEnoughCoins && r.coins == 50, "เหรียญไม่พอซื้อไม่ได้")
+    check(r.buy("right.aquarium") == .notEnoughCoins && r.coins == 50, "เหรียญไม่พอซื้อไม่ได้")
     check(r.buy("left.sofa") == .notEnoughCoins, "โซฟา 80 ซื้อไม่ได้ตอนมี 50")
     check(r.buy("sill.pot") == .bought && r.coins == 35 && r.equipped(.sill)?.id == "sill.pot", "ซื้อแล้ววางให้เลย")
     check(r.buy("sill.pot") == .alreadyOwned && r.coins == 35, "ซื้อซ้ำไม่เสียเหรียญ")
@@ -233,9 +233,8 @@ do {
     check(!r.equip("left.sofa"), "วางของที่ยังไม่มีไม่ได้")
     r.earn(115)
     check(r.coins == 150 && r.totalEarned == 115, "ได้เหรียญ")
-    _ = r.buy("view.beach")
-    check(r.viewID == "view.beach" && r.coins == 0, "ซื้อห้องใหม่ = เปลี่ยนวิว")
-    check(r.equip("view.city") && r.viewID == "view.city", "กลับไปห้องเดิมได้ฟรี")
+    check(r.owns("view.beach") && r.equip("view.beach") && r.viewID == "view.beach" && r.coins == 150, "วิวทุกประเทศใช้ได้ฟรี")
+    check(r.equip("view.city") && r.viewID == "view.city", "กลับไปวิวเดิมได้ฟรี")
     r.clear(.sill)
     check(r.equipped(.sill) == nil, "เก็บของออกได้")
     r.clear(.wall)
@@ -248,7 +247,7 @@ do {
     let ids = RoomCatalog.items.map(\.id)
     check(Set(ids).count == ids.count, "รหัสของในร้านไม่ซ้ำ")
     check(RoomCatalog.items.count >= 70, "ของในร้านเยอะพอ (\(RoomCatalog.items.count) ชิ้น)")
-    check(RoomCatalog.items(in: .view).count >= 12, "มีห้อง/วิวอย่างน้อย 12")
+    check(RoomCatalog.items(in: .view).count >= 10, "มีวิวอย่างน้อย 10 ประเทศ")
     check(RoomSlot.allCases.allSatisfy { !RoomCatalog.items(in: $0).isEmpty }, "ทุกตำแหน่งมีของให้ซื้อ")
 }
 
@@ -268,7 +267,7 @@ do {
     r.earn(10_000)
     for slot in RoomSlot.allCases {
         let item = RoomCatalog.items(in: slot).last!
-        check(r.buy(item.id) == .bought || r.owns(item.id), "ซื้อของช่อง\(slot.title) ได้")
+        check(r.buy(item.id) == .bought || r.equip(item.id), "ซื้อหรือวางของช่อง\(slot.title) ได้")
         check(r.equipped(slot)?.id == item.id, "ซื้อแล้ววางในช่อง\(slot.title)")
     }
     for slot in RoomSlot.allCases { r.clear(slot) }
@@ -289,7 +288,7 @@ do { // เซฟรุ่นเก่า (ช่องเดิม 10 ช่อ
     let flat = old(#"["view","view.city","wall","wall.brick","floor","floor.oak","leftFurniture","left.sofa","rightFurniture","right.plant","wallDecor","decor.art","lamp","lamp.bulb","sill","sill.cat","rug","rug.cloud","curtain","curtain.navy"]"#)
     let keyed = old(#"{"view":"view.city","wall":"wall.brick","floor":"floor.oak","leftFurniture":"left.sofa","rightFurniture":"right.plant","wallDecor":"decor.art","lamp":"lamp.bulb","sill":"sill.cat","rug":"rug.cloud","curtain":"curtain.navy"}"#)
     for (name, r) in [("แบบ array", flat), ("แบบ object", keyed)] {
-        check(r.coins == 75 && r.totalEarned == 300, "\(name): เหรียญไม่หาย")
+        check(r.coins == 75 && r.totalEarned == 300, "\(name): เหรียญไม่หาย (ไม่มีวิวที่ซื้อ ไม่มีเงินคืน)")
         check(r.equipped(.wall)?.id == "wall.brick" && r.equipped(.curtain)?.id == "curtain.navy", "\(name): ผนังและม่านอยู่ที่เดิม")
         check(r.equipped(.bigLeft)?.id == "left.sofa", "\(name): leftFurniture → เฟอร์นิเจอร์ใหญ่ซ้าย")
         check(r.equipped(.cornerRight)?.id == "right.plant", "\(name): ต้นไม้ใหญ่ → มุมขวา")
@@ -320,6 +319,78 @@ do {
     check(w.addSitting(19 * 60) == 2, "สะสมต่อจากเศษ")
 }
 
+// MARK: ประเทศ
+
+do { // catalog ครบ
+    let all = CountryCatalog.all
+    check(Set(all.map(\.id)).count == all.count && Set(all.map(\.viewID)).count == all.count, "รหัสประเทศและวิวไม่ซ้ำ")
+    for c in all {
+        check(RoomCatalog.item(c.viewID)?.slot == .view && RoomCatalog.item(c.viewID)?.price == 0, "\(c.name): วิวมีจริงและฟรี")
+        check(RoomCatalog.item(c.wallID)?.slot == .wall, "\(c.name): ผนังอยู่ช่องผนัง")
+        check(RoomCatalog.item(c.floorID)?.slot == .floor, "\(c.name): พื้นอยู่ช่องพื้น")
+        check(RoomCatalog.item(c.curtainID)?.slot == .curtain, "\(c.name): ม่านอยู่ช่องม่าน")
+        let sig = RoomCatalog.item(c.signatureID)
+        check(sig != nil && sig!.slot.canBeEmpty && sig!.emoji != nil, "\(c.name): มีของประจำชาติ 1 ชิ้น")
+        check(c.starterSet.allSatisfy { RoomCatalog.item($0)?.price == 0 }, "\(c.name): ชุดประเทศราคา 0")
+        check(!c.name.isEmpty && !c.flag.isEmpty, "\(c.name): มีชื่อไทยและธง")
+    }
+    check(Set(all.map(\.continent)) == Set(Continent.allCases), "มีประเทศครบทุกทวีป")
+    check(Set(CountryCatalog.legacyViews.values).allSatisfy { CountryCatalog.country($0) != nil }, "วิวเดิมแปลงเป็นประเทศที่มีจริง")
+    check(CountryCatalog.country("th")?.viewID == "view.bangkok", "ไทย = ริมเจ้าพระยา")
+}
+
+do { // chooseCountry: ฟรี ตั้งวิวและชุดตั้งต้น ช่องอื่นไม่ถูกแตะ
+    var base = RoomState()
+    base.earn(500)
+    base.buy("decor.art"); base.buy("left.sofa"); base.buy("rug.cloud"); base.buy("lamp.bulb")
+    for c in CountryCatalog.all {
+        var r = base
+        check(!r.owns(c.wallID), "\(c.name): ยังไม่มีชุดก่อนเลือก")
+        check(r.chooseCountry(c.id), "\(c.name): เลือกได้")
+        check(r.coins == base.coins, "\(c.name): ไม่เสียเหรียญ")
+        check(r.viewID == c.viewID && r.country == c, "\(c.name): วิวเปลี่ยนเป็นประเทศนั้น")
+        check(c.starterSet.allSatisfy { r.owns($0) && r.equipped(RoomCatalog.item($0)!.slot)?.id == $0 }, "\(c.name): ใส่ชุดตั้งต้นครบ")
+        let sigSlot = RoomCatalog.item(c.signatureID)!.slot
+        let untouched = RoomSlot.allCases.filter { ![.view, .wall, .floor, .curtain, sigSlot].contains($0) }
+        check(untouched.allSatisfy { r.equipped[$0] == base.equipped[$0] }, "\(c.name): ช่องอื่นไม่ถูกแตะ")
+    }
+    var r = base
+    check(!r.chooseCountry("xx") && r == base, "ประเทศที่ไม่มีไม่เปลี่ยนอะไร")
+}
+
+do { // แต่งทับหลังเลือกประเทศ และของในชุดใช้กับประเทศอื่นได้
+    var r = RoomState()
+    r.chooseCountry("jp")
+    check(r.equip("wall.white") && r.equipped(.wall)?.id == "wall.white", "แต่งทับผนังได้")
+    r.earn(100); r.buy("curtain.pink")
+    check(r.equipped(.wall)?.id == "wall.white" && r.equipped(.curtain)?.id == "curtain.pink", "ค่าที่แต่งเองไม่ถูกเขียนทับ")
+    check(r.country?.id == "jp", "ยังเป็นประเทศญี่ปุ่น")
+    r.chooseCountry("th")
+    check(r.equipped(.wall)?.id == "wall.th", "เลือกประเทศใหม่ได้ชุดใหม่")
+    check(r.equip("wall.jp") && r.equipped(.wall)?.id == "wall.jp" && r.country?.id == "th", "เอาผนังญี่ปุ่นมาใช้กับห้องไทยได้")
+    let before = r.coins
+    check(r.buy("floor.us") == .bought && r.coins == before, "ของชุดประเทศอื่นกดรับได้ฟรี")
+    let back = RoomState.load(try! JSONEncoder().encode(r))
+    check(back == r && back.country?.id == "th", "บันทึกแล้วโหลดกลับได้ประเทศเดิม")
+}
+
+do { // เซฟรุ่นเก่า: คืนเหรียญวิวที่ซื้อ และแปลงวิวเป็นประเทศ
+    func v1(owned: [String], view: String) -> RoomState {
+        let o = (["view.city", "wall.white", "floor.oak"] + owned).map { "\"\($0)\"" }.joined(separator: ",")
+        return RoomState.load(#"{"coins":40,"totalEarned":900,"owned":[\#(o)],"equipped":["view","\#(view)","wall","wall.white","floor","floor.oak"]}"#.data(using: .utf8))
+    }
+    let beach = v1(owned: ["view.beach", "view.tokyo"], view: "view.beach")
+    check(beach.coins == 40 + 150 + 220 && beach.totalEarned == 900, "คืนเหรียญวิวที่เคยซื้อเต็มจำนวน")
+    check(beach.country?.id == "id", "beach → อินโดนีเซีย")
+    let space = v1(owned: ["view.space", "view.underwater"], view: "view.space")
+    check(space.coins == 40 + 400 + 350 && space.country?.id == "th", "อวกาศ → ไทย และคืนเหรียญ")
+    check(v1(owned: [], view: "view.underwater").country?.id == "th", "ใต้ทะเล → ไทย")
+    check(v1(owned: ["view.aurora"], view: "view.aurora").country?.id == "is", "แสงเหนือ → ไอซ์แลนด์")
+    check(v1(owned: [], view: "view.city").country?.id == "us" && v1(owned: [], view: "view.city").coins == 40, "เมือง → สหรัฐฯ ไม่มีเงินคืน")
+    let again = RoomState.load(try! JSONEncoder().encode(beach))
+    check(again.coins == beach.coins, "โหลดซ้ำไม่คืนเหรียญซ้ำ")
+}
+
 // MARK: Chatter
 
 do {
@@ -329,7 +400,7 @@ do {
     var last: [String] = []
     for i in 0..<300 {
         let phase: SitPhase = [.sitting, .sitting, .sitting, .paused, .standUp, .onBreak][i % 6]
-        let line = c.line(for: ChatContext(phase: phase, hour: i % 24, viewID: RoomCatalog.items(in: .view)[i % 12].id,
+        let line = c.line(for: ChatContext(phase: phase, hour: i % 24, viewID: RoomCatalog.items(in: .view)[i % RoomCatalog.items(in: .view).count].id,
                                            sittingMinutes: 17, breaksToday: 3))
         if last.contains(line) { repeatsNear = true }
         last.append(line); if last.count > 20 { last.removeFirst() }

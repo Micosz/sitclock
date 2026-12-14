@@ -20,6 +20,7 @@ enum PreviewRenderer {
         var size = CGSize(width: 960, height: 580)
         var editing = false
         var slot: RoomSlot? = nil
+        var country: String? = nil
     }
 
     static func run(outputDir: String) {
@@ -30,7 +31,12 @@ enum PreviewRenderer {
                     "decor.art", "rug.persian", "lamp.bulb"]
         let full = ["wall.sage", "floor.walnut", "curtain.beige", "sill.cat", "hang.fern", "decor.art", "wallr.photo",
                     "shelf.books", "lamp.bulb", "rug.persian", "left.sofa", "right.desk", "table.tea", "left.chair", "right.plant"]
-        let shots = [
+        var shots = CountryCatalog.all.map { c in
+            Shot(name: "country-\(c.id)", phase: .sitting, theme: Theme.countryID, hour: 15, minute: 10,
+                 items: ["sill.pot", "left.sofa", "rug.persian", "lamp.bulb", "table.tea"], country: c.id)
+        }
+        shots += [
+            Shot(name: "edit-countries", phase: .sitting, theme: Theme.countryID, editing: true, slot: .view, country: "jp"),
             Shot(name: "full-room", phase: .sitting, items: full),
             Shot(name: "full-room-small", phase: .sitting, items: full, size: CGSize(width: 400, height: 260)),
             Shot(name: "full-room-edit", phase: .sitting, items: full, editing: true),
@@ -58,13 +64,15 @@ enum PreviewRenderer {
         let date = cal.date(from: DateComponents(year: 2026, month: 12, day: 11, hour: shot.hour, minute: shot.minute, second: 8)) ?? Date()
         var room = RoomState()
         room.earn(shot.editing ? 230 : 9999)
+        if let c = shot.country { room.chooseCountry(c) }
         for id in shot.items { room.buy(id) }
         if shot.editing { room.earn(120 - room.coins) }   // ให้เห็นทั้งของที่ซื้อได้และเหรียญไม่พอ
 
         let timer = SitTimer.preview(shot.phase, remaining: shot.remaining, room: room, at: date)
         timer.editingRoom = shot.editing
         timer.editingSlot = shot.slot
-        let view = ClockView(forceControls: shot.controls, themeOverride: Theme.named(shot.theme),
+        let theme = Theme.card(shot.theme, country: room.country)
+        let view = ClockView(forceControls: shot.controls, themeOverride: theme,
                              styleOverride: ClockStyle.named(shot.style),
                              petOverride: shot.pet.map(Pet.named), animated: false)
             .environmentObject(timer)

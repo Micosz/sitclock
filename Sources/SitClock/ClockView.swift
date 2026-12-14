@@ -7,7 +7,7 @@ import SitCore
 struct ClockView: View {
     @EnvironmentObject private var sit: SitTimer
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @AppStorage(Pref.theme) private var themeID = Theme.countryID
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.petEnabled) private var petEnabled = false
     @AppStorage(Pref.pet) private var petID = Pet.cat.id
@@ -27,7 +27,7 @@ struct ClockView: View {
     // สถานะของหน้าจอ (ใช้ ObservableObject แทน @State เพื่อให้ build ได้ด้วย Command Line Tools อย่างเดียว)
     @StateObject private var ui = ClockUIState()
 
-    private var theme: Theme { themeOverride ?? Theme.named(themeID) }
+    private var theme: Theme { themeOverride ?? Theme.card(themeID, country: sit.room.country) }
     private var style: ClockStyle { styleOverride ?? ClockStyle.named(styleID) }
 
     // แถบปุ่มจะโผล่เมื่อขยับเมาส์ และหายไปเองใน 3 วินาที

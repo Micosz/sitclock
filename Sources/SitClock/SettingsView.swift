@@ -145,7 +145,8 @@ private struct ChecklistSettings: View {
 // MARK: หน้าตา
 
 private struct AppearanceSettings: View {
-    @AppStorage(Pref.theme) private var themeID = Theme.midnight.id
+    @EnvironmentObject private var sit: SitTimer
+    @AppStorage(Pref.theme) private var themeID = Theme.countryID
     @AppStorage(Pref.clockStyle) private var styleID = ClockStyle.minimal.id
     @AppStorage(Pref.petEnabled) private var petEnabled = false
     @AppStorage(Pref.pet) private var petID = Pet.cat.id
@@ -153,7 +154,7 @@ private struct AppearanceSettings: View {
     @AppStorage(Pref.use24h) private var use24h = true
     @AppStorage(Pref.alwaysOnTop) private var alwaysOnTop = false
 
-    private var theme: Theme { Theme.named(themeID) }
+    private var theme: Theme { Theme.card(themeID, country: sit.room.country) }
 
     var body: some View {
         Form {
@@ -195,8 +196,22 @@ private struct AppearanceSettings: View {
                 Text("เดินเล่นตอนนั่ง หลับตอนหยุดชั่วคราว และกระโดดเรียกเมื่อถึงเวลาลุก")
             }
 
-            Section("พื้นหลัง") { backgroundGrid(Theme.basics) }
-            Section("ธีมประเทศ") { backgroundGrid(Theme.countries) }
+            Section {
+                ForEach(Continent.allCases, id: \.self) { continent in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(continent.title).font(.caption).foregroundStyle(.secondary)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                            ForEach(CountryCatalog.countries(in: continent)) { c in countryButton(c) }
+                        }
+                    }
+                }
+            } header: {
+                Text("ประเทศ (วิวนอกหน้าต่าง)")
+            } footer: {
+                Text("เลือกได้ฟรีทุกประเทศ ได้ผนัง พื้น ม่าน และของประจำชาติ 1 ชิ้น แต่งทับเองได้ในโหมดแต่งห้อง (⌘E)")
+            }
+
+            Section("สีการ์ดนาฬิกา") { cardGrid }
 
             Section("นาฬิกา") {
                 Toggle("แสดงวินาที", isOn: $showSeconds)
@@ -207,27 +222,44 @@ private struct AppearanceSettings: View {
         .formStyle(.grouped)
     }
 
-    private func backgroundGrid(_ themes: [Theme]) -> some View {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 12) {
-                    ForEach(themes) { t in
-                        Button { themeID = t.id } label: {
-                            VStack(spacing: 6) {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(LinearGradient(colors: t.background, startPoint: .topLeading, endPoint: .bottomTrailing))
-                                    .overlay(Circle().fill(t.accent).frame(width: 10, height: 10))
-                                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .strokeBorder(themeID == t.id ? Color.accentColor : Color.secondary.opacity(0.3),
-                                                      lineWidth: themeID == t.id ? 2.5 : 1))
-                                    .frame(height: 38)
-                                Text(t.name).font(.caption)
-                                    .foregroundStyle(themeID == t.id ? .primary : .secondary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+    private func countryButton(_ c: Country) -> some View {
+        let selected = sit.room.country == c
+        return Button { sit.chooseCountry(c.id) } label: {
+            HStack(spacing: 6) {
+                Text(c.flag)
+                Text(c.name).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.25), lineWidth: selected ? 2.5 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var cardGrid: some View {
+        let options = [Theme.forCountry(sit.room.country)] + Theme.basics
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 12) {
+            ForEach(options) { t in
+                let selected = Theme.card(themeID, country: sit.room.country).id == t.id
+                Button { themeID = t.id } label: {
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(LinearGradient(colors: t.background, startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .overlay(Circle().fill(t.accent).frame(width: 10, height: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: selected ? 2.5 : 1))
+                            .frame(height: 38)
+                        Text(t.id == Theme.countryID ? "ตามประเทศ" : t.name).font(.caption)
+                            .foregroundStyle(selected ? .primary : .secondary)
                     }
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 4)
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 
