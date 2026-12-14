@@ -37,6 +37,16 @@ enum PreviewRenderer {
                  items: ["sill.pot", "left.sofa", "rug.persian", "lamp.bulb", "table.tea"], country: c.id)
         }
         let lit = ["left.sofa", "rug.persian", "lamp.bulb", "table.tea", "floorlamp.arc", "curtain.pink"]
+        let L = ["left.sofa", "left.bed", "left.bookcase", "left.piano", "left.beanbag"]
+        let R = ["right.desk", "right.wardrobe", "right.tvstand", "right.dresser", "right.armchair"]
+        let T = ["table.fruit", "table.tea", "table.vase", "table.games", "table.marble"]
+        let S = ["shelf.books", "shelf.plants", "shelf.trophy", "shelf.radio", "shelf.books"]
+        let C = ["curtain.beige", "curtain.blind", "curtain.cafe", "curtain.sheer", "curtain.vines"]
+        let G = ["rug.persian", "rug.checker", "rug.stripes", "rug.cloud", "rug.pink"]
+        shots += (0..<5).map { i in
+            Shot(name: "furniture-\(i + 1)", phase: .sitting, hour: 15, minute: 10,
+                 items: [L[i], R[i], T[i], S[i], C[i], G[i], "lamp.bulb", "decor.art"])
+        }
         shots += [
             Shot(name: "toggle-half-open", phase: .sitting, hour: 15, minute: 10, items: lit, toggles: [.curtain, .window]),
             Shot(name: "toggle-closed", phase: .sitting, hour: 15, minute: 10, items: lit, toggles: [.curtain, .curtain]),

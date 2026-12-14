@@ -236,6 +236,16 @@ struct ItemThumb: View {
 
     var body: some View {
         switch item.slot {
+        case .bigLeft, .bigRight, .table, .shelf:
+            ZStack {
+                Color.primary.opacity(0.06)
+                if let d = item.design {
+                    FurnitureArt(design: d, topper: item.emoji)
+                        .frame(width: item.slot == .shelf ? 76 : 64, height: item.slot == .shelf ? 34 : (item.slot == .table ? 40 : 54))
+                } else {
+                    Text(item.emoji ?? "✨").font(.system(size: 34))
+                }
+            }
         case .view:
             WindowScene(viewID: item.id, date: date, animated: false)
         case .wall:
@@ -245,15 +255,32 @@ struct ItemThumb: View {
         case .rug:
             ZStack {
                 Color.primary.opacity(0.06)
-                Ellipse().fill(RoomPalette.rug(item.id).base.color).frame(width: 74, height: 34)
-                Ellipse().strokeBorder(RoomPalette.rug(item.id).accent.color, lineWidth: 3).frame(width: 56, height: 24)
+                RugThumb(id: item.id).frame(width: 80, height: 40)
             }
         case .curtain:
             ZStack {
                 Color.primary.opacity(0.06)
-                HStack(spacing: 28) {
-                    CurtainShape(flip: false).fill(RoomPalette.curtain(item.id).color).frame(width: 20, height: 50)
-                    CurtainShape(flip: true).fill(RoomPalette.curtain(item.id).color).frame(width: 20, height: 50)
+                let c = RoomPalette.curtain(item.id).color
+                switch item.design {
+                case "blind":
+                    VStack(spacing: 0) {
+                        Capsule().fill(Color.brown).frame(width: 56, height: 5)
+                        Rectangle().fill(c).frame(width: 50, height: 30)
+                        Rectangle().stroke(Color.primary.opacity(0.15)).frame(width: 50, height: 18)
+                    }
+                case "cafe":
+                    VStack(spacing: 0) {
+                        Rectangle().stroke(Color.primary.opacity(0.15)).frame(width: 56, height: 22)
+                        HStack(spacing: 20) {
+                            CurtainShape(flip: false).fill(c).frame(width: 18, height: 28)
+                            CurtainShape(flip: true).fill(c).frame(width: 18, height: 28)
+                        }
+                    }
+                default:
+                    HStack(spacing: 28) {
+                        CurtainShape(flip: false).fill(c).opacity(item.design == "sheer" ? 0.6 : 1).frame(width: 20, height: 50)
+                        CurtainShape(flip: true).fill(c).opacity(item.design == "sheer" ? 0.6 : 1).frame(width: 20, height: 50)
+                    }
                 }
             }
         default:
@@ -266,5 +293,36 @@ struct ItemThumb: View {
 
     private func swatch(_ a: RGB, _ b: RGB) -> some View {
         HStack(spacing: 0) { a.color; b.color.frame(width: 22); a.color }
+    }
+}
+
+private func stripeStops(_ a: Color, _ b: Color) -> [Gradient.Stop] {
+    var stops: [Gradient.Stop] = []
+    for i in 0..<8 {
+        let c: Color = i % 2 == 0 ? a : b
+        let start = Double(i) / 8.0, end = Double(i + 1) / 8.0
+        stops.append(Gradient.Stop(color: c, location: start))
+        stops.append(Gradient.Stop(color: c, location: end))
+    }
+    return stops
+}
+
+/// ตัวอย่างพรมในแผงเลือกของ (ทรงตามแบบ)
+private struct RugThumb: View {
+    let id: String
+    var body: some View {
+        let p = RoomPalette.rug(id)
+        switch RoomCatalog.item(id)?.design {
+        case "persian", "checker":
+            RoundedRectangle(cornerRadius: 4).fill(p.base.color)
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(p.accent.color, lineWidth: 3).padding(4))
+        case "stripes":
+            Ellipse().fill(LinearGradient(stops: stripeStops(p.base.color, p.accent.color), startPoint: .leading, endPoint: .trailing))
+        case "cloud":
+            HStack(spacing: -14) { ForEach(0..<3, id: \.self) { _ in Circle().fill(p.base.color) } }
+                .overlay(Capsule().stroke(p.accent.color, lineWidth: 1))
+        default:
+            Ellipse().fill(p.base.color).overlay(Ellipse().strokeBorder(p.accent.color, lineWidth: 3).padding(6))
+        }
     }
 }

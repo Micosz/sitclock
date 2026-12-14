@@ -73,7 +73,7 @@ public enum CountryCatalog {
         var items: [RoomItem] {
             [RoomItem("wall.\(id)", wall, .wall, 0, country: id),
              RoomItem("floor.\(id)", floor, .floor, 0, country: id),
-             RoomItem("curtain.\(id)", curtain, .curtain, 0, country: id),
+             RoomItem("curtain.\(id)", curtain, .curtain, 0, country: id, design: "drape"),
              RoomItem("sig.\(id)", sig.name, sig.slot, 0, sig.emoji, country: id)]
         }
     }

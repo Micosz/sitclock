@@ -93,9 +93,13 @@ public struct RoomItem: Identifiable, Equatable, Sendable {
     public let emoji: String?     // ของที่วาดด้วย emoji (วิว ผนัง พื้น พรม วาดเอง)
     /// ของในชุดประเทศ (ได้มาตอนเลือกประเทศนั้น)
     public let country: String?
+    /// แบบที่วาดเอง (เฟอร์นิเจอร์ใหญ่ โต๊ะ ชั้นวาง ม่าน พรม) ถ้ามี emoji ด้วย = ของชิ้นเล็กที่วางบนนั้น
+    public let design: String?
 
-    public init(_ id: String, _ name: String, _ slot: RoomSlot, _ price: Int, _ emoji: String? = nil, country: String? = nil) {
-        self.id = id; self.name = name; self.slot = slot; self.price = price; self.emoji = emoji; self.country = country
+    public init(_ id: String, _ name: String, _ slot: RoomSlot, _ price: Int, _ emoji: String? = nil,
+                country: String? = nil, design: String? = nil) {
+        self.id = id; self.name = name; self.slot = slot; self.price = price; self.emoji = emoji
+        self.country = country; self.design = design
     }
 
     /// โคมไฟตั้งพื้น (คลิกเปิด/ปิดได้)
@@ -135,11 +139,13 @@ public enum RoomCatalog {
         .init("floor.marble", "หินอ่อน", .floor, 80),
     ]
     static let curtains: [RoomItem] = [
-        .init("curtain.sheer", "ม่านโปร่งขาว", .curtain, 20),
-        .init("curtain.beige", "ม่านเบจ", .curtain, 30),
-        .init("curtain.pink", "ม่านชมพู", .curtain, 30),
-        .init("curtain.navy", "ม่านกรม", .curtain, 40),
-        .init("curtain.vines", "ม่านเถาไม้", .curtain, 60),
+        .init("curtain.sheer", "ม่านโปร่งขาว", .curtain, 20, design: "sheer"),
+        .init("curtain.beige", "ม่านเบจ", .curtain, 30, design: "drape"),
+        .init("curtain.pink", "ม่านชมพู", .curtain, 30, design: "drape"),
+        .init("curtain.navy", "ม่านกรม", .curtain, 40, design: "drape"),
+        .init("curtain.cafe", "ม่านคาเฟ่ครึ่งบาน", .curtain, 35, design: "cafe"),
+        .init("curtain.blind", "มู่ลี่ม้วน", .curtain, 45, design: "blind"),
+        .init("curtain.vines", "ม่านเถาไม้", .curtain, 60, design: "vines"),
     ]
     static let sills: [RoomItem] = [
         .init("sill.coffee", "แก้วกาแฟ", .sill, 10, "☕️"),
@@ -177,10 +183,10 @@ public enum RoomCatalog {
         .init("wallr.mask", "หน้ากากละคร", .wallRight, 40, "🎭"),
     ]
     static let shelves: [RoomItem] = [
-        .init("shelf.books", "ชั้นหนังสือ", .shelf, 30, "📚"),
-        .init("shelf.plants", "ชั้นต้นไม้", .shelf, 35, "🪴"),
-        .init("shelf.trophy", "ชั้นถ้วยรางวัล", .shelf, 40, "🏆"),
-        .init("shelf.radio", "ชั้นวิทยุเก่า", .shelf, 45, "📻"),
+        .init("shelf.books", "ชั้นไม้กับหนังสือ", .shelf, 30, "📚", design: "plank"),
+        .init("shelf.plants", "ชั้นลอยสีขาวกับต้นไม้", .shelf, 35, "🪴", design: "floating"),
+        .init("shelf.trophy", "ชั้นสองชั้นกับถ้วยรางวัล", .shelf, 40, "🏆", design: "double"),
+        .init("shelf.radio", "ชั้นช่องกับวิทยุเก่า", .shelf, 45, "📻", design: "cubby"),
     ]
     static let ceiling: [RoomItem] = [
         .init("lamp.bulb", "หลอดไฟวินเทจ", .ceiling, 20, "💡"),
@@ -190,22 +196,26 @@ public enum RoomCatalog {
         .init("lamp.fairy", "ไฟประดับหน้าต่าง", .ceiling, 50),
     ]
     static let bigLeft: [RoomItem] = [
-        .init("left.sofa", "โซฟา", .bigLeft, 80, "🛋️"),
-        .init("left.tv", "ทีวีดูซีรีส์", .bigLeft, 90, "📺"),
-        .init("left.bed", "เตียงนุ่ม", .bigLeft, 100, "🛏️"),
-        .init("left.piano", "เปียโน", .bigLeft, 150, "🎹"),
+        .init("left.beanbag", "บีนแบ็ก", .bigLeft, 50, design: "beanbag"),
+        .init("left.sofa", "โซฟา", .bigLeft, 80, design: "sofa"),
+        .init("left.bed", "เตียงนุ่ม", .bigLeft, 100, design: "bed"),
+        .init("left.bookcase", "ตู้หนังสือสูง", .bigLeft, 110, design: "bookcase"),
+        .init("left.piano", "เปียโน", .bigLeft, 150, design: "piano"),
     ]
     static let bigRight: [RoomItem] = [
-        .init("right.guitar", "กีตาร์", .bigRight, 70, "🎸"),
-        .init("right.desk", "โต๊ะคอม", .bigRight, 90, "💻"),
-        .init("right.tree", "ต้นคริสต์มาส", .bigRight, 100, "🎄"),
-        .init("right.aquarium", "ตู้ปลา", .bigRight, 120, "🐠"),
+        .init("right.armchair", "อาร์มแชร์", .bigRight, 60, design: "armchair"),
+        .init("right.dresser", "ตู้ลิ้นชัก", .bigRight, 70, design: "dresser"),
+        .init("right.desk", "โต๊ะคอม", .bigRight, 90, design: "desk"),
+        .init("right.tvstand", "ทีวีกับชั้นวาง", .bigRight, 90, design: "tvstand"),
+        .init("right.wardrobe", "ตู้เสื้อผ้า", .bigRight, 110, design: "wardrobe"),
     ]
+    /// โต๊ะกลาง: แบบโต๊ะวาดเอง + ของชิ้นเล็กบนโต๊ะ
     static let tables: [RoomItem] = [
-        .init("table.fruit", "ตะกร้าผลไม้", .table, 15, "🍎"),
-        .init("table.tea", "ชุดน้ำชา", .table, 20, "🍵"),
-        .init("table.vase", "แจกันดอกไม้", .table, 25, "💐"),
-        .init("table.games", "บอร์ดเกม", .table, 30, "🎲"),
+        .init("table.fruit", "โต๊ะไม้กับตะกร้าผลไม้", .table, 15, "🍎", design: "wood"),
+        .init("table.tea", "โต๊ะกลมกับชุดน้ำชา", .table, 20, "🍵", design: "round"),
+        .init("table.vase", "โต๊ะกระจกกับแจกัน", .table, 30, "💐", design: "glass"),
+        .init("table.games", "โคทัตสึกับบอร์ดเกม", .table, 40, "🎲", design: "kotatsu"),
+        .init("table.marble", "โต๊ะหินอ่อนกับหนังสือ", .table, 50, "📖", design: "marble"),
     ]
     static let cornerLeft: [RoomItem] = [
         .init("cornerl.umbrella", "ที่เสียบร่ม", .cornerLeft, 15, "☂️"),
@@ -213,6 +223,7 @@ public enum RoomCatalog {
         .init("left.chair", "เก้าอี้ไม้", .cornerLeft, 30, "🪑"),
         .init("left.books", "กองหนังสือ", .cornerLeft, 60, "📚"),
         .init("left.bear", "หมีตัวใหญ่", .cornerLeft, 70, "🧸"),
+        .init("left.tv", "ทีวีเล็ก", .cornerLeft, 60, "📺"),
         .init("floorlamp.arc", "โคมไฟตั้งพื้นโค้ง", .cornerLeft, 60),
     ]
     static let cornerRight: [RoomItem] = [
@@ -221,14 +232,18 @@ public enum RoomCatalog {
         .init("cornerr.cactus", "กระบองเพชรใหญ่", .cornerRight, 30, "🌵"),
         .init("right.plant", "ต้นไม้ใหญ่", .cornerRight, 40, "🪴"),
         .init("right.coffee", "มุมกาแฟ", .cornerRight, 80, "☕️"),
+        .init("right.guitar", "กีตาร์", .cornerRight, 70, "🎸"),
+        .init("right.tree", "ต้นคริสต์มาส", .cornerRight, 100, "🎄"),
+        .init("right.aquarium", "ตู้ปลา", .cornerRight, 120, "🐠"),
         .init("floorlamp.paper", "โคมกระดาษตั้งพื้น", .cornerRight, 55),
     ]
     static let rugs: [RoomItem] = [
-        .init("rug.beige", "พรมกลมเบจ", .rug, 20),
-        .init("rug.pink", "พรมกลมชมพู", .rug, 25),
-        .init("rug.stripes", "พรมลายทาง", .rug, 30),
-        .init("rug.cloud", "พรมก้อนเมฆ", .rug, 50),
-        .init("rug.persian", "พรมเปอร์เซีย", .rug, 70),
+        .init("rug.beige", "พรมกลมเบจ", .rug, 20, design: "oval"),
+        .init("rug.pink", "พรมกลมชมพู", .rug, 25, design: "oval"),
+        .init("rug.stripes", "พรมลายทาง", .rug, 30, design: "stripes"),
+        .init("rug.checker", "พรมตาราง", .rug, 40, design: "checker"),
+        .init("rug.cloud", "พรมก้อนเมฆ", .rug, 50, design: "cloud"),
+        .init("rug.persian", "พรมเปอร์เซีย", .rug, 70, design: "persian"),
     ]
 }
 

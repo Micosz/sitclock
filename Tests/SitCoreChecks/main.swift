@@ -391,6 +391,27 @@ do { // เซฟรุ่นเก่า: คืนเหรียญวิว�
     check(again.coins == beach.coins, "โหลดซ้ำไม่คืนเหรียญซ้ำ")
 }
 
+// MARK: เฟอร์นิเจอร์วาดเอง
+
+do {
+    for slot in [RoomSlot.bigLeft, .bigRight, .table, .shelf, .curtain, .rug] {
+        let items = RoomCatalog.items(in: slot)
+        let designs = Set(items.compactMap(\.design))
+        check((4...6).contains(designs.count), "ช่อง\(slot.title) มีแบบวาดเอง 4–6 แบบ (มี \(designs.count))")
+        check(items.allSatisfy { $0.design != nil }, "ของทุกชิ้นในช่อง\(slot.title) เป็นแบบวาดเอง")
+        check(items.filter { $0.country == nil }.allSatisfy { (15...150).contains($0.price) }, "ราคาช่อง\(slot.title) อยู่ในช่วง 15–150")
+    }
+    check(RoomCatalog.items(in: .bigLeft).allSatisfy { $0.emoji == nil } && RoomCatalog.items(in: .bigRight).allSatisfy { $0.emoji == nil },
+          "เฟอร์นิเจอร์ใหญ่ไม่ใช่อีโมจิ")
+    for slot in [RoomSlot.sill, .windowPlant, .wallLeft, .wallRight, .cornerLeft, .cornerRight] {
+        check(RoomCatalog.items(in: slot).allSatisfy { $0.emoji != nil || $0.isFloorLamp }, "ของชิ้นเล็กช่อง\(slot.title) ยังเป็นอีโมจิ")
+    }
+    // เซฟเก่าที่วางทีวี/ตู้ปลาไว้ช่องใหญ่ ย้ายไปอยู่มุมห้อง ไม่หาย
+    let r = RoomState.load(#"{"version":2,"coins":0,"owned":["left.tv","right.aquarium","left.sofa"],"equipped":{"view":"view.city","bigLeft":"left.tv","bigRight":"right.aquarium"}}"#.data(using: .utf8))
+    check(r.owns("left.tv") && r.equipped(.cornerLeft)?.id == "left.tv", "ทีวีเดิมย้ายไปมุมซ้าย")
+    check(r.equipped(.cornerRight)?.id == "right.aquarium" && r.equipped(.bigRight) == nil, "ตู้ปลาเดิมย้ายไปมุมขวา")
+}
+
 // MARK: ของที่กดเปลี่ยนสถานะได้
 
 do {

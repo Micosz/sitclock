@@ -45,12 +45,12 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 if let lamp = shown(.ceiling, L) { lampView(lamp, win: win, in: L.rect(RoomLayout.frame(.ceiling)), w: w, h: h) }
                 if let d = shown(.wallLeft, L) { wallItem(d, in: L.rect(RoomLayout.frame(.wallLeft))) }
                 if let d = shown(.wallRight, L) { wallItem(d, in: L.rect(RoomLayout.frame(.wallRight))) }
-                if let s = shown(.shelf, L) { shelfView(s, in: L.rect(RoomLayout.frame(.shelf))) }
-                if let i = shown(.bigLeft, L) { floorItem(i, in: L.rect(RoomLayout.frame(.bigLeft))) }
-                if let i = shown(.bigRight, L) { floorItem(i, in: L.rect(RoomLayout.frame(.bigRight))) }
+                if let s = shown(.shelf, L) { furniture(s, in: L.rect(RoomLayout.frame(.shelf))) }
+                if let i = shown(.bigLeft, L) { furniture(i, in: L.rect(RoomLayout.frame(.bigLeft))) }
+                if let i = shown(.bigRight, L) { furniture(i, in: L.rect(RoomLayout.frame(.bigRight))) }
                 if let i = shown(.cornerLeft, L) { cornerItem(i, in: L.rect(RoomLayout.frame(.cornerLeft))) }
                 if let i = shown(.cornerRight, L) { cornerItem(i, in: L.rect(RoomLayout.frame(.cornerRight))) }
-                if let t = shown(.table, L) { tableView(t, in: L.rect(RoomLayout.frame(.table))) }
+                if let t = shown(.table, L) { furniture(t, in: L.rect(RoomLayout.frame(.table))) }
 
                 // กลางคืนห้องมืดลง: ไฟเพดานเปิดมืดนิดเดียว โคมไฟอย่างเดียวมืดกลางๆ ปิดไฟหมดมืดมาก
                 Rectangle().fill(Color(red: 0.03, green: 0.04, blue: 0.12).opacity(indoorNight * (0.5 - 0.34 * light)))
@@ -179,6 +179,17 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
 
     /// กรอบผ้าม่านแต่ละข้างตามสถานะ เปิด (รวบข้าง) ปิดครึ่ง ปิด (บังทั้งหน้าต่าง)
     private func curtainRects(win: CGRect, h: CGFloat) -> [CGRect] {
+        if curtainDesign == "blind" {
+            let f: CGFloat = room.curtain == .open ? 0.1 : (room.curtain == .half ? 0.5 : 1.0)
+            return [CGRect(x: win.minX - 4, y: win.minY - h * 0.01, width: win.width + 8, height: win.height * f + h * 0.01)]
+        }
+        if curtainDesign == "cafe" {
+            // ม่านคาเฟ่: ราวกลางหน้าต่าง บังครึ่งล่าง
+            let cw = win.width * 0.16, top = win.minY + win.height * 0.42, ch = win.height * 0.62
+            let width: CGFloat = room.curtain == .open ? cw : (room.curtain == .half ? cw * 0.6 + win.width * 0.27 : cw * 0.3 + win.width * 0.52)
+            return [CGRect(x: win.minX - cw * 0.3, y: top, width: width, height: ch),
+                    CGRect(x: win.maxX + cw * 0.3 - width, y: top, width: width, height: ch)]
+        }
         let cw = win.width * 0.2, ch = win.height * 1.18
         let width: CGFloat
         switch room.curtain {
@@ -203,38 +214,16 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     }
 
     /// ชั้นวางติดผนัง: แผ่นไม้ + ของบนชั้น
-    private func shelfView(_ i: RoomItem, in r: CGRect) -> some View {
-        ZStack(alignment: .bottom) {
-            HStack(alignment: .bottom, spacing: r.width * 0.08) {
-                item(i, size: r.height * 0.62)
-                item(i, size: r.height * 0.5)
-            }
-            .padding(.bottom, r.height * 0.16)
-            RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.55, green: 0.38, blue: 0.24))
-                .frame(width: r.width, height: r.height * 0.16)
-                .shadow(color: .black.opacity(0.2), radius: 2, y: 2)
+    /// เฟอร์นิเจอร์วาดเอง (ของเก่าที่ยังไม่มีแบบวาด ใช้อีโมจิ)
+    @ViewBuilder
+    private func furniture(_ i: RoomItem, in r: CGRect) -> some View {
+        if let design = i.design {
+            FurnitureArt(design: design, topper: i.emoji)
+                .frame(width: r.width, height: r.height)
+                .position(x: r.midX, y: r.midY)
+        } else {
+            floorItem(i, in: r)
         }
-        .frame(width: r.width, height: r.height, alignment: .bottom)
-        .position(x: r.midX, y: r.midY)
-    }
-
-    /// โต๊ะกลาง: โต๊ะไม้เตี้ย + ของบนโต๊ะ
-    private func tableView(_ i: RoomItem, in r: CGRect) -> some View {
-        let wood = Color(red: 0.6, green: 0.42, blue: 0.27)
-        return VStack(spacing: 0) {
-            item(i, size: r.height * 0.45)
-            RoundedRectangle(cornerRadius: 3).fill(wood)
-                .frame(width: r.width, height: r.height * 0.12)
-            HStack {
-                Rectangle().fill(wood.opacity(0.85)).frame(width: r.width * 0.06)
-                Spacer()
-                Rectangle().fill(wood.opacity(0.85)).frame(width: r.width * 0.06)
-            }
-            .frame(width: r.width * 0.86, height: r.height * 0.3)
-        }
-        .frame(width: r.width, height: r.height, alignment: .bottom)
-        .shadow(color: .black.opacity(0.15), radius: 3, y: 3)
-        .position(x: r.midX, y: r.midY)
     }
 
     private func windowFrame(_ win: CGRect, h: CGFloat) -> some View {
@@ -273,9 +262,37 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
         .position(x: win.midX, y: win.midY)
     }
 
+    @ViewBuilder
     private func curtains(_ id: String, win: CGRect, h: CGFloat) -> some View {
+        if curtainDesign == "blind" { blind(id, win: win, h: h) } else { drapes(id, win: win, h: h) }
+    }
+
+    private var curtainDesign: String { room.equipped(.curtain)?.design ?? "drape" }
+
+    /// มู่ลี่ม้วน: ลงมาตามสถานะ เปิด (ม้วนเก็บ) ครึ่ง ปิด
+    private func blind(_ id: String, win: CGRect, h: CGFloat) -> some View {
         let c = RoomPalette.curtain(id)
-        let sheer = id == "curtain.sheer"
+        let r = curtainRects(win: win, h: h)[0]
+        return ZStack(alignment: .top) {
+            Rectangle().fill(c.color)
+                .overlay(VStack(spacing: max(3, r.height / 14)) {
+                    ForEach(0..<14, id: \.self) { _ in Rectangle().fill(Color.black.opacity(0.08)).frame(height: 1) }
+                }, alignment: .top)
+                .frame(width: r.width, height: r.height)
+                .overlay(alignment: .bottom) {
+                    Capsule().fill(c.mix(RGB(0, 0, 0), 0.3).color).frame(width: r.width, height: max(4, h * 0.012))
+                }
+            Capsule().fill(Color(red: 0.35, green: 0.25, blue: 0.18)).frame(width: r.width + 10, height: max(6, h * 0.018))
+        }
+        .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
+        .modifier(Sway(on: room.windowOpen, animated: animated, flip: false))
+        .position(x: r.midX, y: r.minY + r.height / 2)
+    }
+
+    private func drapes(_ id: String, win: CGRect, h: CGFloat) -> some View {
+        let c = RoomPalette.curtain(id)
+        let sheer = curtainDesign == "sheer"
+        let vines = curtainDesign == "vines"
         let cw = win.width * 0.2
         let rects = curtainRects(win: win, h: h)
         let gathered: Double = room.curtain == .open ? 1 : (room.curtain == .half ? 0.45 : 0)
@@ -287,7 +304,7 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                             [c.color, c.mix(RGB(0, 0, 0), i % 2 == 0 ? 0.12 : 0.04).color]
                         }, startPoint: .leading, endPoint: .trailing))
                         .opacity(sheer ? 0.55 : 1)
-                    if id == "curtain.vines" {
+                    if vines {
                         VStack(spacing: r.height * 0.12) { ForEach(0..<6, id: \.self) { _ in Text("🌿").font(.system(size: cw * 0.35)) } }
                             .padding(.top, 6)
                     }
@@ -300,8 +317,8 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
         return ZStack(alignment: .topLeading) {
             // ราวม่าน
             Capsule().fill(Color(red: 0.35, green: 0.25, blue: 0.18))
-                .frame(width: win.width + cw * 1.6, height: max(4, h * 0.012))
-                .position(x: win.midX, y: win.minY - h * 0.03)
+                .frame(width: rects[1].maxX - rects[0].minX + cw * 0.2, height: max(4, h * 0.012))
+                .position(x: win.midX, y: rects[0].minY)
             panel(false, rects[0])
             panel(true, rects[1])
         }
@@ -463,22 +480,38 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
 
     private func paintRug(_ ctx: GraphicsContext, _ id: String, in box: CGRect) {
         let p = RoomPalette.rug(id)
+        let design = RoomCatalog.item(id)?.design ?? "oval"
         let cx = box.midX, cy = box.midY
         let rw = box.width / 2, rh = box.height / 2
         let oval = Path(ellipseIn: CGRect(x: cx - rw, y: cy - rh, width: rw * 2, height: rh * 2))
-        switch id {
-        case "rug.cloud":
+        switch design {
+        case "checker":
+            let r = CGRect(x: cx - rw, y: cy - rh, width: rw * 2, height: rh * 2)
+            var c = ctx
+            c.clip(to: Path(roundedRect: r, cornerRadius: 6))
+            c.fill(Path(r), with: .color(p.base.color))
+            let s = rh * 0.5
+            var y = r.minY, row = 0
+            while y < r.maxY {
+                var x = r.minX, col = 0
+                while x < r.maxX {
+                    if (row + col) % 2 == 0 { c.fill(Path(CGRect(x: x, y: y, width: s * 1.6, height: s)), with: .color(p.accent.color)) }
+                    x += s * 1.6; col += 1
+                }
+                y += s; row += 1
+            }
+        case "cloud":
             for (dx, dy, s) in [(-0.6, 0.1, 0.55), (0, -0.2, 0.7), (0.6, 0.1, 0.55), (-0.25, 0.3, 0.6), (0.3, 0.3, 0.6)] {
                 ctx.fill(Path(ellipseIn: CGRect(x: cx + rw * dx - rw * s, y: cy + rh * dy - rh * s, width: rw * s * 2, height: rh * s * 2)),
                          with: .color(p.base.color))
             }
-        case "rug.stripes":
+        case "stripes":
             var c = ctx
             c.clip(to: oval)
             c.fill(oval, with: .color(p.base.color))
             var x = cx - rw
             while x < cx + rw { c.fill(Path(CGRect(x: x, y: cy - rh, width: 12, height: rh * 2)), with: .color(p.accent.color)); x += 24 }
-        case "rug.persian":
+        case "persian":
             let r = CGRect(x: cx - rw, y: cy - rh, width: rw * 2, height: rh * 2)
             ctx.fill(Path(roundedRect: r, cornerRadius: 4), with: .color(p.base.color))
             ctx.stroke(Path(roundedRect: r.insetBy(dx: 6, dy: 5), cornerRadius: 3), with: .color(p.accent.color), lineWidth: 3)

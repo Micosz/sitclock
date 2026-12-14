@@ -45,6 +45,8 @@ enum RoomPalette {
         case "curtain.pink": return RGB(0.96, 0.7, 0.76)
         case "curtain.navy": return RGB(0.22, 0.28, 0.45)
         case "curtain.vines": return RGB(0.6, 0.75, 0.55)
+        case "curtain.cafe": return RGB(0.95, 0.92, 0.84)
+        case "curtain.blind": return RGB(0.93, 0.88, 0.78)
         default: return RGB(0.88, 0.8, 0.68)
         }
     }
@@ -55,6 +57,7 @@ enum RoomPalette {
         case "rug.stripes": return (RGB(0.4, 0.6, 0.75), RGB(0.95, 0.9, 0.8))
         case "rug.cloud": return (RGB(0.98, 0.98, 1), RGB(0.88, 0.9, 0.96))
         case "rug.persian": return (RGB(0.58, 0.16, 0.18), RGB(0.9, 0.72, 0.36))
+        case "rug.checker": return (RGB(0.95, 0.93, 0.88), RGB(0.35, 0.5, 0.45))
         default: return (RGB(0.9, 0.82, 0.7), RGB(0.82, 0.73, 0.6))
         }
     }
