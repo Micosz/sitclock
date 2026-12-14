@@ -63,7 +63,7 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             let floorTop = h * 0.72
-            let win = CGRect(x: w * 0.27, y: h * 0.09, width: w * 0.46, height: h * 0.47)
+            let win = CGRect(x: w * 0.3, y: h * 0.1, width: w * 0.36, height: h * 0.46)
             let night = Sky.at(Sky.hour(of: date)).night
             let view = room.viewID
             let indoorNight = view == "view.space" || view == "view.aurora" ? max(night, 0.7) : night
@@ -181,7 +181,7 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1.5, height: h * 0.1)
                 Text(lamp.emoji ?? "💡").font(.system(size: h * 0.08))
             }
-            .position(x: w * 0.87, y: h * 0.1)
+            .position(x: w * 0.2, y: h * 0.1)
         }
     }
 
@@ -295,6 +295,13 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
             ctx.stroke(Path(ellipseIn: CGRect(x: cx - rw * 0.8, y: cy - rh * 0.75, width: rw * 1.6, height: rh * 1.5)),
                        with: .color(p.accent.color), lineWidth: 2)
         }
+    }
+}
+
+extension RoomScene where Roommate == EmptyView, Bubble == EmptyView {
+    /// ห้องเปล่าๆ ไม่มีเพื่อนร่วมห้อง (ใช้เป็นพื้นหลังหน้านาฬิกา)
+    init(room: RoomState, date: Date, animated: Bool = true) {
+        self.init(room: room, date: date, animated: animated, roommate: { EmptyView() }, bubble: { EmptyView() })
     }
 }
 
