@@ -63,10 +63,11 @@ struct RoomCommands: Commands {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // โหมดสร้างภาพพรีวิว: SitClock --render-preview <โฟลเดอร์>
+        // โหมดสร้างภาพพรีวิว: SitClock --render-preview <โฟลเดอร์> [--docs]
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--render-preview"), i + 1 < args.count {
-            MainActor.assumeIsolated { PreviewRenderer.run(outputDir: args[i + 1]) }
+            let docsOnly = args.contains("--docs")
+            MainActor.assumeIsolated { PreviewRenderer.run(outputDir: args[i + 1], docsOnly: docsOnly) }
             exit(0)
         }
         SitTimer.shared.start()

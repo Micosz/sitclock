@@ -1,5 +1,6 @@
 // PreviewRenderer — เรนเดอร์หน้าจอแต่ละสถานะเป็น PNG (ใช้ทำภาพใน README และตรวจด้วยตา)
-// รัน: SitClock.app/Contents/MacOS/SitClock --render-preview docs/
+// รัน: SitClock.app/Contents/MacOS/SitClock --render-preview <โฟลเดอร์>        ภาพทั้งหมด (ไว้ตรวจด้วยตา)
+//      SitClock.app/Contents/MacOS/SitClock --render-preview docs --docs        เฉพาะภาพที่ใช้ใน README
 
 import SwiftUI
 import SitCore
@@ -24,7 +25,15 @@ enum PreviewRenderer {
         var toggles: [RoomToggle] = []
     }
 
-    static func run(outputDir: String) {
+    /// ภาพที่ใช้ใน README (ชุดเล็ก ไม่ให้ repo ใหญ่เกิน)
+    static let docsSet: Set<String> = [
+        "full-room", "main-standup", "main-break", "main-night", "edit-picker", "edit-countries",
+        "country-th", "country-jp", "country-fr", "country-gr", "country-au", "country-nl",
+        "furniture-2", "furniture-3", "toggle-half-open", "toggle-night-lamp",
+        "view-fr", "view-nl", "view-tr", "view-sg",
+    ]
+
+    static func run(outputDir: String, docsOnly: Bool = false) {
         let dir = URL(fileURLWithPath: outputDir, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
@@ -74,8 +83,8 @@ enum PreviewRenderer {
                  editing: true, slot: .bigLeft),
             Shot(name: "edit-small", phase: .sitting, items: cozy, size: CGSize(width: 400, height: 260), editing: true, slot: .wall),
         ]
-        for shot in shots { render(shot, into: dir) }
-        renderViewStrips(into: dir)
+        for shot in shots where !docsOnly || docsSet.contains(shot.name) { render(shot, into: dir) }
+        renderViewStrips(into: dir, only: docsOnly ? docsSet : nil)
     }
 
     private static func render(_ shot: Shot, into dir: URL) {
@@ -101,10 +110,10 @@ enum PreviewRenderer {
     }
 
     /// วิวของแต่ละประเทศ กลางวัน เย็น กลางคืน เรียงกัน (ไว้ตรวจด้วยตา)
-    private static func renderViewStrips(into dir: URL) {
+    private static func renderViewStrips(into dir: URL, only: Set<String>?) {
         let cal = Calendar.current
         let base = cal.startOfDay(for: Date())
-        for c in CountryCatalog.all {
+        for c in CountryCatalog.all where only?.contains("view-\(c.id)") ?? true {
             let strip = HStack(spacing: 8) {
                 ForEach([11, 18, 22], id: \.self) { hour in
                     WindowScene(viewID: c.viewID, date: base.addingTimeInterval(Double(hour) * 3600 + 600), animated: false)
