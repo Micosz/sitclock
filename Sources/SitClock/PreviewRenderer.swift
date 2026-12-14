@@ -28,7 +28,13 @@ enum PreviewRenderer {
 
         let cozy = ["wall.cream", "floor.walnut", "curtain.beige", "left.sofa", "right.plant", "sill.pot",
                     "decor.art", "rug.persian", "lamp.bulb"]
+        let full = ["wall.sage", "floor.walnut", "curtain.beige", "sill.cat", "hang.fern", "decor.art", "wallr.photo",
+                    "shelf.books", "lamp.bulb", "rug.persian", "left.sofa", "right.desk", "table.tea", "left.chair", "right.plant"]
         let shots = [
+            Shot(name: "full-room", phase: .sitting, items: full),
+            Shot(name: "full-room-small", phase: .sitting, items: full, size: CGSize(width: 400, height: 260)),
+            Shot(name: "full-room-edit", phase: .sitting, items: full, editing: true),
+            Shot(name: "full-room-wide", phase: .sitting, items: full, size: CGSize(width: 1440, height: 900)),
             Shot(name: "main-sitting", phase: .sitting, items: cozy),
             Shot(name: "main-standup", phase: .standUp, pet: "cat", hour: 10, minute: 15,
                  items: ["view.beach", "wall.sky", "curtain.sheer", "left.bed", "right.guitar", "sill.cactus", "rug.stripes", "lamp.fairy"]),
@@ -41,7 +47,7 @@ enum PreviewRenderer {
             Shot(name: "main-small-standup", phase: .standUp, items: cozy, size: CGSize(width: 400, height: 260)),
             Shot(name: "edit-mode", phase: .sitting, items: ["wall.sage", "curtain.pink", "right.plant", "rug.cloud"], editing: true),
             Shot(name: "edit-picker", phase: .sitting, items: ["wall.sage", "curtain.pink", "right.plant", "rug.cloud"],
-                 editing: true, slot: .leftFurniture),
+                 editing: true, slot: .bigLeft),
             Shot(name: "edit-small", phase: .sitting, items: cozy, size: CGSize(width: 400, height: 260), editing: true, slot: .wall),
         ]
         for shot in shots { render(shot, into: dir) }

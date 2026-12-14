@@ -3,26 +3,57 @@
 
 import Foundation
 
-/// ตำแหน่งในห้อง วางได้ตำแหน่งละ 1 ชิ้น
+/// ช่องในห้อง วางได้ช่องละ 1 ชิ้น แบ่งเป็น 3 กลุ่ม: หน้าต่าง ผนัง พื้น
 public enum RoomSlot: String, CaseIterable, Codable, Sendable {
-    case view, wall, floor, curtain, leftFurniture, rightFurniture, sill, wallDecor, rug, lamp
+    // หน้าต่าง
+    case view, curtain, sill, windowPlant
+    // ผนัง
+    case wall, wallLeft, wallRight, shelf, ceiling
+    // พื้น
+    case floor, rug, bigLeft, bigRight, table, cornerLeft, cornerRight
 
     public var title: String {
         switch self {
-        case .view: return "ห้อง / วิว"
-        case .wall: return "ผนัง"
-        case .floor: return "พื้น"
-        case .curtain: return "ผ้าม่าน"
-        case .leftFurniture: return "เฟอร์นิเจอร์ซ้าย"
-        case .rightFurniture: return "เฟอร์นิเจอร์ขวา"
+        case .view: return "วิว"
+        case .curtain: return "ม่าน"
         case .sill: return "ขอบหน้าต่าง"
-        case .wallDecor: return "ของแต่งผนัง"
+        case .windowPlant: return "กระถางแขวน"
+        case .wall: return "ผนัง"
+        case .wallLeft: return "ของแขวนผนังซ้าย"
+        case .wallRight: return "ของแขวนผนังขวา"
+        case .shelf: return "ชั้นวางติดผนัง"
+        case .ceiling: return "ไฟเพดาน"
+        case .floor: return "พื้น"
         case .rug: return "พรม"
-        case .lamp: return "ไฟ"
+        case .bigLeft: return "เฟอร์นิเจอร์ใหญ่ซ้าย"
+        case .bigRight: return "เฟอร์นิเจอร์ใหญ่ขวา"
+        case .table: return "โต๊ะกลาง"
+        case .cornerLeft: return "มุมซ้าย"
+        case .cornerRight: return "มุมขวา"
         }
     }
 
-    /// ตำแหน่งที่ปล่อยว่างได้ (ห้อง ผนัง พื้น ต้องมีเสมอ)
+    public enum Group: String, Sendable { case window, wall, floor }
+
+    public var group: Group {
+        switch self {
+        case .view, .curtain, .sill, .windowPlant: return .window
+        case .wall, .wallLeft, .wallRight, .shelf, .ceiling: return .wall
+        case .floor, .rug, .bigLeft, .bigRight, .table, .cornerLeft, .cornerRight: return .floor
+        }
+    }
+
+    /// ความสำคัญ 0 (ต้องมีเสมอ) ... 3 (ซ่อนก่อนเมื่อหน้าต่างเล็ก)
+    public var priority: Int {
+        switch self {
+        case .view, .wall, .floor: return 0
+        case .curtain, .rug, .bigLeft, .bigRight, .ceiling: return 1
+        case .table, .sill, .wallLeft: return 2
+        case .windowPlant, .wallRight, .shelf, .cornerLeft, .cornerRight: return 3
+        }
+    }
+
+    /// ช่องที่ปล่อยว่างได้ (วิว ผนัง พื้น ต้องมีเสมอ)
     public var canBeEmpty: Bool { ![.view, .wall, .floor].contains(self) }
 }
 
@@ -39,7 +70,8 @@ public struct RoomItem: Identifiable, Equatable, Sendable {
 }
 
 public enum RoomCatalog {
-    public static let items: [RoomItem] = views + walls + floors + curtains + left + right + sills + wallDecor + rugs + lamps
+    public static let items: [RoomItem] = views + walls + floors + curtains + sills + windowPlants
+        + wallLeft + wallRight + shelves + ceiling + rugs + bigLeft + bigRight + tables + cornerLeft + cornerRight
 
     public static func item(_ id: String) -> RoomItem? { byID[id] }
     public static func items(in slot: RoomSlot) -> [RoomItem] { items.filter { $0.slot == slot } }
@@ -87,24 +119,6 @@ public enum RoomCatalog {
         .init("curtain.navy", "ม่านกรม", .curtain, 40),
         .init("curtain.vines", "ม่านเถาไม้", .curtain, 60),
     ]
-    static let left: [RoomItem] = [
-        .init("left.chair", "เก้าอี้ไม้", .leftFurniture, 30, "🪑"),
-        .init("left.books", "ชั้นหนังสือ", .leftFurniture, 60, "📚"),
-        .init("left.bear", "หมีตัวใหญ่", .leftFurniture, 70, "🧸"),
-        .init("left.sofa", "โซฟา", .leftFurniture, 80, "🛋️"),
-        .init("left.tv", "ทีวีดูซีรีส์", .leftFurniture, 90, "📺"),
-        .init("left.bed", "เตียงนุ่ม", .leftFurniture, 100, "🛏️"),
-        .init("left.piano", "เปียโน", .leftFurniture, 150, "🎹"),
-    ]
-    static let right: [RoomItem] = [
-        .init("right.basket", "ตะกร้าผ้า", .rightFurniture, 15, "🧺"),
-        .init("right.plant", "ต้นไม้ใหญ่", .rightFurniture, 40, "🪴"),
-        .init("right.guitar", "กีตาร์", .rightFurniture, 70, "🎸"),
-        .init("right.coffee", "มุมกาแฟ", .rightFurniture, 80, "☕️"),
-        .init("right.desk", "โต๊ะคอม", .rightFurniture, 90, "💻"),
-        .init("right.tree", "ต้นคริสต์มาส", .rightFurniture, 100, "🎄"),
-        .init("right.aquarium", "ตู้ปลา", .rightFurniture, 120, "🐠"),
-    ]
     static let sills: [RoomItem] = [
         .init("sill.coffee", "แก้วกาแฟ", .sill, 10, "☕️"),
         .init("sill.book", "หนังสืออ่านเล่น", .sill, 10, "📖"),
@@ -116,14 +130,74 @@ public enum RoomCatalog {
         .init("sill.orb", "ลูกแก้ว", .sill, 50, "🔮"),
         .init("sill.cat", "แมวนอนอาบแดด", .sill, 120, "🐈"),
     ]
-    static let wallDecor: [RoomItem] = [
-        .init("decor.calendar", "ปฏิทิน", .wallDecor, 10, "📅"),
-        .init("decor.art", "ภาพวาด", .wallDecor, 30, "🖼️"),
-        .init("decor.poster", "โปสเตอร์ศิลปะ", .wallDecor, 30, "🎨"),
-        .init("decor.map", "แผนที่โลก", .wallDecor, 35, "🗺️"),
-        .init("decor.clock", "นาฬิกาแขวน", .wallDecor, 40, "🕰️"),
-        .init("decor.mirror", "กระจก", .wallDecor, 40, "🪞"),
-        .init("decor.moon", "ไฟรูปจันทร์", .wallDecor, 50, "🌙"),
+    static let windowPlants: [RoomItem] = [
+        .init("hang.herb", "สมุนไพรแขวน", .windowPlant, 15, "🌱"),
+        .init("hang.fern", "เฟิร์นแขวน", .windowPlant, 20, "🌿"),
+        .init("hang.flower", "กระถางดอกไม้", .windowPlant, 30, "🌸"),
+        .init("hang.purple", "ดอกไม้สีม่วง", .windowPlant, 40, "🪻"),
+        .init("hang.bird", "กรงนกน้อย", .windowPlant, 60, "🐦"),
+    ]
+    static let wallLeft: [RoomItem] = [
+        .init("decor.calendar", "ปฏิทิน", .wallLeft, 10, "📅"),
+        .init("decor.art", "ภาพวาด", .wallLeft, 30, "🖼️"),
+        .init("decor.poster", "โปสเตอร์ศิลปะ", .wallLeft, 30, "🎨"),
+        .init("decor.map", "แผนที่โลก", .wallLeft, 35, "🗺️"),
+        .init("decor.clock", "นาฬิกาแขวน", .wallLeft, 40, "🕰️"),
+        .init("decor.mirror", "กระจก", .wallLeft, 40, "🪞"),
+        .init("decor.moon", "ไฟรูปจันทร์", .wallLeft, 50, "🌙"),
+    ]
+    static let wallRight: [RoomItem] = [
+        .init("wallr.pennant", "ธงสามเหลี่ยม", .wallRight, 15, "🚩"),
+        .init("wallr.photo", "รูปถ่ายติดผนัง", .wallRight, 20, "📷"),
+        .init("wallr.hat", "หมวกแขวน", .wallRight, 25, "👒"),
+        .init("wallr.medal", "เหรียญรางวัล", .wallRight, 30, "🏅"),
+        .init("wallr.feather", "ตาข่ายดักฝัน", .wallRight, 35, "🪶"),
+        .init("wallr.mask", "หน้ากากละคร", .wallRight, 40, "🎭"),
+    ]
+    static let shelves: [RoomItem] = [
+        .init("shelf.books", "ชั้นหนังสือ", .shelf, 30, "📚"),
+        .init("shelf.plants", "ชั้นต้นไม้", .shelf, 35, "🪴"),
+        .init("shelf.trophy", "ชั้นถ้วยรางวัล", .shelf, 40, "🏆"),
+        .init("shelf.radio", "ชั้นวิทยุเก่า", .shelf, 45, "📻"),
+    ]
+    static let ceiling: [RoomItem] = [
+        .init("lamp.bulb", "หลอดไฟวินเทจ", .ceiling, 20, "💡"),
+        .init("lamp.oil", "ตะเกียง", .ceiling, 30, "🪔"),
+        .init("lamp.lantern", "โคมญี่ปุ่น", .ceiling, 40, "🏮"),
+        .init("lamp.star", "ไฟดาว", .ceiling, 45, "🌟"),
+        .init("lamp.fairy", "ไฟประดับหน้าต่าง", .ceiling, 50),
+    ]
+    static let bigLeft: [RoomItem] = [
+        .init("left.sofa", "โซฟา", .bigLeft, 80, "🛋️"),
+        .init("left.tv", "ทีวีดูซีรีส์", .bigLeft, 90, "📺"),
+        .init("left.bed", "เตียงนุ่ม", .bigLeft, 100, "🛏️"),
+        .init("left.piano", "เปียโน", .bigLeft, 150, "🎹"),
+    ]
+    static let bigRight: [RoomItem] = [
+        .init("right.guitar", "กีตาร์", .bigRight, 70, "🎸"),
+        .init("right.desk", "โต๊ะคอม", .bigRight, 90, "💻"),
+        .init("right.tree", "ต้นคริสต์มาส", .bigRight, 100, "🎄"),
+        .init("right.aquarium", "ตู้ปลา", .bigRight, 120, "🐠"),
+    ]
+    static let tables: [RoomItem] = [
+        .init("table.fruit", "ตะกร้าผลไม้", .table, 15, "🍎"),
+        .init("table.tea", "ชุดน้ำชา", .table, 20, "🍵"),
+        .init("table.vase", "แจกันดอกไม้", .table, 25, "💐"),
+        .init("table.games", "บอร์ดเกม", .table, 30, "🎲"),
+    ]
+    static let cornerLeft: [RoomItem] = [
+        .init("cornerl.umbrella", "ที่เสียบร่ม", .cornerLeft, 15, "☂️"),
+        .init("cornerl.ball", "ลูกบอล", .cornerLeft, 15, "⚽"),
+        .init("left.chair", "เก้าอี้ไม้", .cornerLeft, 30, "🪑"),
+        .init("left.books", "กองหนังสือ", .cornerLeft, 60, "📚"),
+        .init("left.bear", "หมีตัวใหญ่", .cornerLeft, 70, "🧸"),
+    ]
+    static let cornerRight: [RoomItem] = [
+        .init("right.basket", "ตะกร้าผ้า", .cornerRight, 15, "🧺"),
+        .init("cornerr.sunflower", "ทานตะวัน", .cornerRight, 25, "🌻"),
+        .init("cornerr.cactus", "กระบองเพชรใหญ่", .cornerRight, 30, "🌵"),
+        .init("right.plant", "ต้นไม้ใหญ่", .cornerRight, 40, "🪴"),
+        .init("right.coffee", "มุมกาแฟ", .cornerRight, 80, "☕️"),
     ]
     static let rugs: [RoomItem] = [
         .init("rug.beige", "พรมกลมเบจ", .rug, 20),
@@ -132,13 +206,6 @@ public enum RoomCatalog {
         .init("rug.cloud", "พรมก้อนเมฆ", .rug, 50),
         .init("rug.persian", "พรมเปอร์เซีย", .rug, 70),
     ]
-    static let lamps: [RoomItem] = [
-        .init("lamp.bulb", "หลอดไฟวินเทจ", .lamp, 20, "💡"),
-        .init("lamp.oil", "ตะเกียง", .lamp, 30, "🪔"),
-        .init("lamp.lantern", "โคมญี่ปุ่น", .lamp, 40, "🏮"),
-        .init("lamp.star", "ไฟดาว", .lamp, 45, "🌟"),
-        .init("lamp.fairy", "ไฟประดับหน้าต่าง", .lamp, 50),
-    ]
 }
 
 /// เหรียญ ของที่มี และของที่วางอยู่ในห้อง (บันทึกเป็น JSON)
@@ -146,6 +213,8 @@ public struct RoomState: Codable, Equatable, Sendable {
     public enum BuyResult: Equatable, Sendable { case bought, alreadyOwned, notEnoughCoins, unknownItem }
 
     public static let startingCoins = 50
+    /// รุ่นของไฟล์เซฟ (1 = ก่อนมีช่องใหม่/ประเทศ ไม่มี field นี้)
+    public static let currentVersion = 2
 
     public private(set) var coins: Int
     public private(set) var totalEarned: Int
@@ -155,10 +224,14 @@ public struct RoomState: Codable, Equatable, Sendable {
     public init() {
         coins = Self.startingCoins
         totalEarned = 0
-        // ของราคา 0 มีให้ตั้งแต่แรก = ห้องเปล่า ผนังขาว พื้นไม้
-        let free = RoomCatalog.items.filter { $0.price == 0 }
-        owned = Set(free.map(\.id))
-        equipped = Dictionary(free.map { ($0.slot, $0.id) }, uniquingKeysWith: { a, _ in a })
+        owned = Self.starterOwned
+        equipped = Self.starterEquipped
+    }
+
+    /// ของราคา 0 มีให้ตั้งแต่แรก = ห้องเปล่า ผนังขาว พื้นไม้
+    private static var starterOwned: Set<String> { Set(RoomCatalog.items.filter { $0.price == 0 }.map(\.id)) }
+    private static var starterEquipped: [RoomSlot: String] {
+        [.view: "view.city", .wall: "wall.white", .floor: "floor.oak"]
     }
 
     public func owns(_ id: String) -> Bool { owned.contains(id) }
@@ -191,10 +264,52 @@ public struct RoomState: Codable, Equatable, Sendable {
         return true
     }
 
-    /// เก็บของออกจากตำแหน่ง (ห้อง ผนัง พื้น เก็บไม่ได้)
+    /// เก็บของออกจากช่อง (วิว ผนัง พื้น เก็บไม่ได้)
     public mutating func clear(_ slot: RoomSlot) {
         guard slot.canBeEmpty else { return }
         equipped[slot] = nil
+    }
+
+    // MARK: บันทึก / โหลด
+
+    /// โหลดจาก JSON ที่บันทึกไว้ ถ้าไม่มี เสีย หรืออ่านไม่ออก ได้ห้องเริ่มต้นแทน (แอปไม่พัง)
+    public static func load(_ data: Data?) -> RoomState {
+        guard let data, !data.isEmpty, let r = try? JSONDecoder().decode(RoomState.self, from: data) else { return RoomState() }
+        return r
+    }
+
+    private enum CodingKeys: String, CodingKey { case version, coins, totalEarned, owned, equipped }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        coins = max(0, (try? c.decodeIfPresent(Int.self, forKey: .coins)) ?? Self.startingCoins)
+        totalEarned = max(0, (try? c.decodeIfPresent(Int.self, forKey: .totalEarned)) ?? 0)
+        let ownedIDs = (try? c.decodeIfPresent([String].self, forKey: .owned)) ?? []
+        owned = Self.starterOwned.union(ownedIDs.filter { RoomCatalog.item($0) != nil })
+
+        // รุ่น 2 เก็บเป็น {"ช่อง": "ของ"} ส่วนรุ่น 1 (Dictionary ที่ key เป็น enum) เก็บเป็น ["ช่อง", "ของ", ...]
+        var pairs: [(String, String)] = []
+        if let dict = try? c.decodeIfPresent([String: String].self, forKey: .equipped) {
+            pairs = dict.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+        } else if let flat = try? c.decodeIfPresent([String].self, forKey: .equipped) {
+            pairs = stride(from: 0, to: flat.count - 1, by: 2).map { (flat[$0], flat[$0 + 1]) }
+        }
+        // วางของตามช่องใน catalog ปัจจุบัน: ของจากช่องเดิมที่ถูกแยก/เปลี่ยนชื่อ จะย้ายไปช่องใหม่ที่ตรงกันเอง
+        var eq = Self.starterEquipped
+        for (_, id) in pairs {
+            guard let item = RoomCatalog.item(id), owned.contains(id) || item.price == 0 else { continue }
+            eq[item.slot] = id
+        }
+        equipped = eq
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Self.currentVersion, forKey: .version)
+        try c.encode(coins, forKey: .coins)
+        try c.encode(totalEarned, forKey: .totalEarned)
+        try c.encode(owned.sorted(), forKey: .owned)
+        try c.encode(Dictionary(uniqueKeysWithValues: equipped.map { ($0.key.rawValue, $0.value) }), forKey: .equipped)
     }
 }
 

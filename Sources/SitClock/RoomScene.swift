@@ -66,34 +66,40 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            let floorTop = h * 0.72
-            let win = CGRect(x: w * 0.3, y: h * 0.1, width: w * 0.36, height: h * 0.46)
+            let L = RoomLayout(size: geo.size)
+            let win = L.rect(RoomLayout.window)
             let night = Sky.at(Sky.hour(of: date)).night
             let view = room.viewID
             let indoorNight = view == "view.space" || view == "view.aurora" ? max(night, 0.7) : night
+            let lit = room.equipped(.ceiling) != nil
 
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, size in
-                    paintWall(ctx, CGRect(x: 0, y: 0, width: size.width, height: floorTop))
-                    paintFloor(ctx, CGRect(x: 0, y: floorTop, width: size.width, height: size.height - floorTop))
-                    if let rug = room.equipped(.rug) { paintRug(ctx, rug.id, w: w, h: h, floorTop: floorTop) }
+                    paintWall(ctx, CGRect(x: 0, y: 0, width: size.width, height: L.floorTop))
+                    paintFloor(ctx, CGRect(x: 0, y: L.floorTop, width: size.width, height: size.height - L.floorTop))
+                    if let rug = room.equipped(.rug) { paintRug(ctx, rug.id, in: L.rect(RoomLayout.frame(.rug))) }
                 }
 
                 windowFrame(win, h: h)
-
-                if let c = room.equipped(.curtain) { curtains(c.id, win: win, h: h) }
-                if let lamp = room.equipped(.lamp) { lampView(lamp, win: win, w: w, h: h) }
-                if let d = room.equipped(.wallDecor) { item(d, size: h * 0.13).position(x: w * 0.13, y: h * 0.34) }
-                if let s = room.equipped(.sill) {
-                    item(s, size: h * 0.085).position(x: win.maxX - win.width * 0.2, y: win.maxY + h * 0.004 - h * 0.045)
+                if let p = shown(.windowPlant, L) { hanging(p, in: L.rect(RoomLayout.frame(.windowPlant))) }
+                if let c = shown(.curtain, L) { curtains(c.id, win: win, h: h) }
+                if let s = shown(.sill, L) {
+                    item(s, size: h * 0.085).position(x: win.maxX - win.width * 0.2, y: win.maxY - h * 0.041)
                 }
-                if let l = room.equipped(.leftFurniture) { item(l, size: h * 0.25).position(x: w * 0.11, y: h * 0.78) }
-                if let r = room.equipped(.rightFurniture) { item(r, size: h * 0.25).position(x: w * 0.89, y: h * 0.78) }
+                if let lamp = shown(.ceiling, L) { lampView(lamp, win: win, in: L.rect(RoomLayout.frame(.ceiling)), w: w, h: h) }
+                if let d = shown(.wallLeft, L) { wallItem(d, in: L.rect(RoomLayout.frame(.wallLeft))) }
+                if let d = shown(.wallRight, L) { wallItem(d, in: L.rect(RoomLayout.frame(.wallRight))) }
+                if let s = shown(.shelf, L) { shelfView(s, in: L.rect(RoomLayout.frame(.shelf))) }
+                if let i = shown(.bigLeft, L) { floorItem(i, in: L.rect(RoomLayout.frame(.bigLeft))) }
+                if let i = shown(.bigRight, L) { floorItem(i, in: L.rect(RoomLayout.frame(.bigRight))) }
+                if let i = shown(.cornerLeft, L) { floorItem(i, in: L.rect(RoomLayout.frame(.cornerLeft))) }
+                if let i = shown(.cornerRight, L) { floorItem(i, in: L.rect(RoomLayout.frame(.cornerRight))) }
+                if let t = shown(.table, L) { tableView(t, in: L.rect(RoomLayout.frame(.table))) }
 
                 // กลางคืนห้องจะมืดลงนิด (มีไฟก็สว่างอุ่นๆ)
-                Rectangle().fill(Color(red: 0.05, green: 0.06, blue: 0.15).opacity(indoorNight * (room.equipped(.lamp) == nil ? 0.32 : 0.16)))
+                Rectangle().fill(Color(red: 0.05, green: 0.06, blue: 0.15).opacity(indoorNight * (lit ? 0.16 : 0.32)))
                     .allowsHitTesting(false)
-                if room.equipped(.lamp) != nil && indoorNight > 0.3 {
+                if lit && indoorNight > 0.3 {
                     RadialGradient(colors: [Color(red: 1, green: 0.8, blue: 0.5).opacity(0.25 * indoorNight), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: w * 0.6)
                         .allowsHitTesting(false)
@@ -106,21 +112,26 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                     .frame(width: w * 0.34, alignment: .leading)
                     .position(x: w * 0.41 + w * 0.17, y: h * 0.38)
 
-                if editing { editFrames(w: w, h: h) }
+                if editing { editFrames(L) }
             }
             .frame(width: w, height: h)
         }
     }
 
+    /// ของในช่องนั้น ถ้าช่องนั้นโชว์ได้ที่ขนาดนี้
+    private func shown(_ slot: RoomSlot, _ L: RoomLayout) -> RoomItem? {
+        L.isVisible(slot) ? room.equipped(slot) : nil
+    }
+
     // MARK: โหมดแต่ง
 
-    private func editFrames(w: CGFloat, h: CGFloat) -> some View {
+    private func editFrames(_ L: RoomLayout) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(RoomLayout.editOrder, id: \.self) { slot in
+            ForEach(RoomLayout.editOrder.filter(L.isVisible), id: \.self) { slot in
                 ForEach(Array(RoomLayout.frames(slot).enumerated()), id: \.offset) { i, f in
-                    let r = CGRect(x: f.minX * w, y: f.minY * h, width: f.width * w, height: f.height * h)
+                    let r = L.rect(f)
                     SlotFrame(title: slot.title, empty: room.equipped(slot) == nil, selected: selected == slot,
-                              showLabel: i == 0, compact: w < 600)
+                              showLabel: i == 0, compact: L.compact)
                         .frame(width: r.width, height: r.height)
                         .contentShape(Rectangle())
                         .onTapGesture { onSelect(slot) }
@@ -128,13 +139,69 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 }
             }
         }
-        .frame(width: w, height: h)
+        .frame(width: L.size.width, height: L.size.height)
     }
 
     // MARK: ชิ้นส่วน
 
     private func item(_ i: RoomItem, size: CGFloat) -> some View {
         Text(i.emoji ?? "✨").font(.system(size: size)).shadow(color: .black.opacity(0.18), radius: 3, y: 3)
+    }
+
+    /// ของแขวนผนัง: กลางกรอบ
+    private func wallItem(_ i: RoomItem, in r: CGRect) -> some View {
+        item(i, size: min(r.height * 0.78, r.width * 0.9)).position(x: r.midX, y: r.midY)
+    }
+
+    /// ของตั้งพื้น: ฐานอยู่ล่างกรอบ
+    private func floorItem(_ i: RoomItem, in r: CGRect) -> some View {
+        let size = min(r.height * 0.78, r.width * 0.95)
+        return item(i, size: size).position(x: r.midX, y: r.maxY - size * 0.55)
+    }
+
+    /// กระถางแขวนจากขอบบนหน้าต่าง
+    private func hanging(_ i: RoomItem, in r: CGRect) -> some View {
+        VStack(spacing: 0) {
+            Rectangle().fill(Color.black.opacity(0.4)).frame(width: 1, height: r.height * 0.35)
+            item(i, size: r.height * 0.5)
+        }
+        .frame(width: r.width, height: r.height, alignment: .top)
+        .position(x: r.midX, y: r.midY)
+    }
+
+    /// ชั้นวางติดผนัง: แผ่นไม้ + ของบนชั้น
+    private func shelfView(_ i: RoomItem, in r: CGRect) -> some View {
+        ZStack(alignment: .bottom) {
+            HStack(alignment: .bottom, spacing: r.width * 0.08) {
+                item(i, size: r.height * 0.62)
+                item(i, size: r.height * 0.5)
+            }
+            .padding(.bottom, r.height * 0.16)
+            RoundedRectangle(cornerRadius: 2).fill(Color(red: 0.55, green: 0.38, blue: 0.24))
+                .frame(width: r.width, height: r.height * 0.16)
+                .shadow(color: .black.opacity(0.2), radius: 2, y: 2)
+        }
+        .frame(width: r.width, height: r.height, alignment: .bottom)
+        .position(x: r.midX, y: r.midY)
+    }
+
+    /// โต๊ะกลาง: โต๊ะไม้เตี้ย + ของบนโต๊ะ
+    private func tableView(_ i: RoomItem, in r: CGRect) -> some View {
+        let wood = Color(red: 0.6, green: 0.42, blue: 0.27)
+        return VStack(spacing: 0) {
+            item(i, size: r.height * 0.45)
+            RoundedRectangle(cornerRadius: 3).fill(wood)
+                .frame(width: r.width, height: r.height * 0.12)
+            HStack {
+                Rectangle().fill(wood.opacity(0.85)).frame(width: r.width * 0.06)
+                Spacer()
+                Rectangle().fill(wood.opacity(0.85)).frame(width: r.width * 0.06)
+            }
+            .frame(width: r.width * 0.86, height: r.height * 0.3)
+        }
+        .frame(width: r.width, height: r.height, alignment: .bottom)
+        .shadow(color: .black.opacity(0.15), radius: 3, y: 3)
+        .position(x: r.midX, y: r.midY)
     }
 
     private func windowFrame(_ win: CGRect, h: CGFloat) -> some View {
@@ -196,17 +263,18 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
     }
 
     @ViewBuilder
-    private func lampView(_ lamp: RoomItem, win: CGRect, w: CGFloat, h: CGFloat) -> some View {
+    private func lampView(_ lamp: RoomItem, win: CGRect, in r: CGRect, w: CGFloat, h: CGFloat) -> some View {
         if lamp.id == "lamp.fairy" {
             FairyLights(animated: animated)
                 .frame(width: win.width + w * 0.08, height: h * 0.07)
                 .position(x: win.midX, y: win.minY - h * 0.005)
         } else {
             VStack(spacing: 0) {
-                Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1.5, height: h * 0.1)
-                Text(lamp.emoji ?? "💡").font(.system(size: h * 0.08))
+                Rectangle().fill(Color.black.opacity(0.45)).frame(width: 1.5, height: r.height * 0.55)
+                Text(lamp.emoji ?? "💡").font(.system(size: r.height * 0.36))
             }
-            .position(x: w * 0.2, y: h * 0.1)
+            .frame(width: r.width, height: r.height, alignment: .top)
+            .position(x: r.midX, y: r.midY)
         }
     }
 
@@ -293,10 +361,10 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                                        startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.minY + 10)))
     }
 
-    private func paintRug(_ ctx: GraphicsContext, _ id: String, w: CGFloat, h: CGFloat, floorTop: CGFloat) {
+    private func paintRug(_ ctx: GraphicsContext, _ id: String, in box: CGRect) {
         let p = RoomPalette.rug(id)
-        let cx = w * 0.5, cy = floorTop + (h - floorTop) * 0.55
-        let rw = w * 0.22, rh = (h - floorTop) * 0.3
+        let cx = box.midX, cy = box.midY
+        let rw = box.width / 2, rh = box.height / 2
         let oval = Path(ellipseIn: CGRect(x: cx - rw, y: cy - rh, width: rw * 2, height: rh * 2))
         switch id {
         case "rug.cloud":
@@ -332,23 +400,49 @@ extension RoomScene where Roommate == EmptyView, Bubble == EmptyView {
     }
 }
 
-/// ตำแหน่งของแต่ละช่องในห้อง (สัดส่วน 0...1 ของกว้าง/สูง) ใช้ทั้งวาดกรอบในโหมดแต่งและรับคลิก
-enum RoomLayout {
+/// ตำแหน่งของแต่ละช่องในห้อง (สัดส่วน 0...1 ของกว้าง/สูง) ใช้ทั้งวาดของ วาดกรอบในโหมดแต่ง และรับคลิก
+/// หน้าต่างอยู่กลาง มุมขวาบนเว้นไว้ให้การ์ดนาฬิกา
+struct RoomLayout {
+    let size: CGSize
+
+    /// หน้าต่างเล็ก: ซ่อนช่องที่สำคัญน้อยก่อน ของจะได้ไม่ซ้อนกัน
+    var compact: Bool { size.width < 560 || size.height < 340 }
+    var floorTop: CGFloat { size.height * 0.72 }
+
+    func isVisible(_ slot: RoomSlot) -> Bool { slot.priority < (compact ? 3 : 4) }
+    func rect(_ f: CGRect) -> CGRect {
+        CGRect(x: f.minX * size.width, y: f.minY * size.height, width: f.width * size.width, height: f.height * size.height)
+    }
+
+    static let window = CGRect(x: 0.3, y: 0.1, width: 0.36, height: 0.46)
+
     /// ลำดับการวาดกรอบ: ช่องใหญ่ก่อน ช่องเล็กทับข้างบน (คลิกโดนช่องเล็กก่อน)
-    static let editOrder: [RoomSlot] = [.wall, .floor, .rug, .view, .curtain, .leftFurniture, .rightFurniture, .wallDecor, .lamp, .sill]
+    static let editOrder: [RoomSlot] = [.wall, .floor, .rug, .view, .curtain, .bigLeft, .bigRight, .table,
+                                        .cornerLeft, .cornerRight, .shelf, .wallLeft, .wallRight, .ceiling, .windowPlant, .sill]
+
+    static func frame(_ slot: RoomSlot) -> CGRect { frames(slot)[0] }
 
     static func frames(_ slot: RoomSlot) -> [CGRect] {
         switch slot {
-        case .wall: return [CGRect(x: 0.005, y: 0.005, width: 0.99, height: 0.705)]
-        case .floor: return [CGRect(x: 0.005, y: 0.725, width: 0.99, height: 0.27)]
-        case .view: return [CGRect(x: 0.3, y: 0.1, width: 0.36, height: 0.46)]
+        // หน้าต่าง
+        case .view: return [window]
         case .curtain: return [CGRect(x: 0.245, y: 0.065, width: 0.075, height: 0.55), CGRect(x: 0.64, y: 0.065, width: 0.075, height: 0.55)]
         case .sill: return [CGRect(x: 0.545, y: 0.455, width: 0.09, height: 0.12)]
-        case .wallDecor: return [CGRect(x: 0.065, y: 0.25, width: 0.13, height: 0.19)]
-        case .lamp: return [CGRect(x: 0.155, y: 0.02, width: 0.09, height: 0.17)]
-        case .leftFurniture: return [CGRect(x: 0.015, y: 0.62, width: 0.2, height: 0.3)]
-        case .rightFurniture: return [CGRect(x: 0.785, y: 0.62, width: 0.2, height: 0.3)]
+        case .windowPlant: return [CGRect(x: 0.33, y: 0.115, width: 0.075, height: 0.2)]
+        // ผนัง
+        case .wall: return [CGRect(x: 0.005, y: 0.005, width: 0.99, height: 0.705)]
+        case .ceiling: return [CGRect(x: 0.15, y: 0.0, width: 0.08, height: 0.25)]
+        case .wallLeft: return [CGRect(x: 0.03, y: 0.28, width: 0.12, height: 0.19)]
+        case .shelf: return [CGRect(x: 0.03, y: 0.48, width: 0.19, height: 0.1)]
+        case .wallRight: return [CGRect(x: 0.75, y: 0.44, width: 0.11, height: 0.13)]
+        // พื้น
+        case .floor: return [CGRect(x: 0.005, y: 0.725, width: 0.99, height: 0.27)]
         case .rug: return [CGRect(x: 0.28, y: 0.79, width: 0.44, height: 0.17)]
+        case .bigLeft: return [CGRect(x: 0.015, y: 0.59, width: 0.21, height: 0.33)]
+        case .bigRight: return [CGRect(x: 0.775, y: 0.59, width: 0.21, height: 0.33)]
+        case .cornerLeft: return [CGRect(x: 0.235, y: 0.64, width: 0.08, height: 0.24)]
+        case .cornerRight: return [CGRect(x: 0.685, y: 0.64, width: 0.08, height: 0.24)]
+        case .table: return [CGRect(x: 0.4, y: 0.72, width: 0.2, height: 0.18)]
         }
     }
 }

@@ -224,7 +224,7 @@ do {
     var r = RoomState()
     check(r.coins == RoomState.startingCoins, "เริ่มต้นมีเหรียญ")
     check(r.viewID == "view.city" && r.equipped(.wall)?.id == "wall.white" && r.equipped(.floor)?.id == "floor.oak", "ห้องเปล่าเริ่มต้น")
-    check(r.equipped(.leftFurniture) == nil, "ยังไม่มีเฟอร์นิเจอร์")
+    check(r.equipped(.bigLeft) == nil, "ยังไม่มีเฟอร์นิเจอร์")
     check(r.buy("view.space") == .notEnoughCoins && r.coins == 50, "เหรียญไม่พอซื้อไม่ได้")
     check(r.buy("left.sofa") == .notEnoughCoins, "โซฟา 80 ซื้อไม่ได้ตอนมี 50")
     check(r.buy("sill.pot") == .bought && r.coins == 35 && r.equipped(.sill)?.id == "sill.pot", "ซื้อแล้ววางให้เลย")
@@ -250,6 +250,66 @@ do {
     check(RoomCatalog.items.count >= 70, "ของในร้านเยอะพอ (\(RoomCatalog.items.count) ชิ้น)")
     check(RoomCatalog.items(in: .view).count >= 12, "มีห้อง/วิวอย่างน้อย 12")
     check(RoomSlot.allCases.allSatisfy { !RoomCatalog.items(in: $0).isEmpty }, "ทุกตำแหน่งมีของให้ซื้อ")
+}
+
+// MARK: ช่องในห้อง 16 ช่อง
+
+do {
+    check(RoomSlot.allCases.count == 16, "ห้องมี 16 ช่อง")
+    let required = RoomSlot.allCases.filter { !$0.canBeEmpty }
+    check(Set(required) == [.view, .wall, .floor], "ปล่อยว่างไม่ได้แค่ วิว ผนัง พื้น")
+    for slot in RoomSlot.allCases where slot.canBeEmpty {
+        check(RoomCatalog.items(in: slot).count >= 4, "ช่อง\(slot.title) มีของให้เลือกอย่างน้อย 4 แบบ")
+    }
+    check(Set(RoomSlot.allCases.map(\.group)).count == 3, "แบ่งช่องเป็น หน้าต่าง/ผนัง/พื้น")
+    check(RoomSlot.allCases.filter { $0.priority == 0 } == [.view, .wall, .floor], "ช่องที่ต้องโชว์เสมอคือ วิว ผนัง พื้น")
+
+    var r = RoomState()
+    r.earn(10_000)
+    for slot in RoomSlot.allCases {
+        let item = RoomCatalog.items(in: slot).last!
+        check(r.buy(item.id) == .bought || r.owns(item.id), "ซื้อของช่อง\(slot.title) ได้")
+        check(r.equipped(slot)?.id == item.id, "ซื้อแล้ววางในช่อง\(slot.title)")
+    }
+    for slot in RoomSlot.allCases { r.clear(slot) }
+    check(r.equipped(.view) != nil && r.equipped(.wall) != nil && r.equipped(.floor) != nil, "clear วิว ผนัง พื้นไม่ได้")
+    check(RoomSlot.allCases.filter { r.equipped($0) != nil }.count == 3, "ช่องอื่น clear ได้หมด")
+    r.buy("left.sofa"); r.clear(.bigLeft)
+    check(r.equip("left.sofa") && r.equipped(.bigLeft)?.id == "left.sofa", "ของที่มีแล้ววางกลับได้")
+}
+
+do { // เซฟรุ่นเก่า (ช่องเดิม 10 ช่อง) ย้ายของไปช่องใหม่ที่ตรงกัน ไม่หาย
+    func old(_ equipped: String) -> RoomState {
+        RoomState.load("""
+        {"coins":75,"totalEarned":300,
+         "owned":["view.city","wall.white","floor.oak","wall.brick","left.sofa","right.plant","decor.art","lamp.bulb","sill.cat","rug.cloud","curtain.navy"],
+         "equipped":\(equipped)}
+        """.data(using: .utf8))
+    }
+    let flat = old(#"["view","view.city","wall","wall.brick","floor","floor.oak","leftFurniture","left.sofa","rightFurniture","right.plant","wallDecor","decor.art","lamp","lamp.bulb","sill","sill.cat","rug","rug.cloud","curtain","curtain.navy"]"#)
+    let keyed = old(#"{"view":"view.city","wall":"wall.brick","floor":"floor.oak","leftFurniture":"left.sofa","rightFurniture":"right.plant","wallDecor":"decor.art","lamp":"lamp.bulb","sill":"sill.cat","rug":"rug.cloud","curtain":"curtain.navy"}"#)
+    for (name, r) in [("แบบ array", flat), ("แบบ object", keyed)] {
+        check(r.coins == 75 && r.totalEarned == 300, "\(name): เหรียญไม่หาย")
+        check(r.equipped(.wall)?.id == "wall.brick" && r.equipped(.curtain)?.id == "curtain.navy", "\(name): ผนังและม่านอยู่ที่เดิม")
+        check(r.equipped(.bigLeft)?.id == "left.sofa", "\(name): leftFurniture → เฟอร์นิเจอร์ใหญ่ซ้าย")
+        check(r.equipped(.cornerRight)?.id == "right.plant", "\(name): ต้นไม้ใหญ่ → มุมขวา")
+        check(r.equipped(.wallLeft)?.id == "decor.art", "\(name): wallDecor → ของแขวนผนังซ้าย")
+        check(r.equipped(.ceiling)?.id == "lamp.bulb", "\(name): lamp → ไฟเพดาน")
+        check(r.equipped(.sill)?.id == "sill.cat" && r.equipped(.rug)?.id == "rug.cloud", "\(name): ขอบหน้าต่างและพรมอยู่ที่เดิม")
+        check(r.owns("left.sofa") && r.owns("decor.art"), "\(name): ของที่ซื้อแล้วยังเป็นของเรา")
+    }
+    let back = RoomState.load(try! JSONEncoder().encode(flat))
+    check(back == flat, "บันทึกรุ่นใหม่แล้วโหลดกลับได้เหมือนเดิม")
+}
+
+do { // JSON เสีย ว่าง หรืออ้างของที่ไม่มีแล้ว ไม่ทำให้พัง
+    check(RoomState.load(nil) == RoomState(), "ไม่มีไฟล์เซฟ = ห้องเริ่มต้น")
+    check(RoomState.load(Data()) == RoomState(), "ไฟล์ว่าง = ห้องเริ่มต้น")
+    check(RoomState.load("{oops".data(using: .utf8)) == RoomState(), "JSON เสีย = ห้องเริ่มต้น")
+    check(RoomState.load("[]".data(using: .utf8)) == RoomState(), "JSON ผิดรูป = ห้องเริ่มต้น")
+    let weird = RoomState.load(#"{"coins":-5,"owned":["ghost.item"],"equipped":{"wall":"ghost.item","sill":"sill.cat"}}"#.data(using: .utf8))
+    check(weird.coins == 0 && !weird.owns("ghost.item"), "เหรียญติดลบและของผีถูกตัดทิ้ง")
+    check(weird.equipped(.wall)?.id == "wall.white" && weird.equipped(.sill) == nil, "ของที่ไม่ได้เป็นเจ้าของไม่ถูกวาง")
 }
 
 do {

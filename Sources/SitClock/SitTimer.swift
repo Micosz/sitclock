@@ -63,7 +63,7 @@ final class SitTimer: ObservableObject {
         self.now = now
         session = SitSession(rules: Self.loadRules(defaults), now: now)
         stats = DailyStats(store: defaults, now: now)
-        room = defaults?.data(forKey: Pref.room).flatMap { try? JSONDecoder().decode(RoomState.self, from: $0) } ?? RoomState()
+        room = RoomState.load(defaults?.data(forKey: Pref.room))
         checklistItems = defaults?.stringArray(forKey: Pref.checklist) ?? SitConfig.defaultChecklist
         alertSound = defaults?.object(forKey: Pref.alertSound) as? Bool ?? true
         hotKeyEnabled = defaults?.object(forKey: Pref.hotKey) as? Bool ?? true
