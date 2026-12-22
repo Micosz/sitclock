@@ -9,7 +9,7 @@
 - `build/SitClock.app/Contents/MacOS/SitClock --render-preview build/previews` ภาพหน้าจอทุกแบบ ไว้ตรวจงาน UI (อย่าชี้ไปที่ `docs` ถ้าไม่ใส่ `--docs`)
 - `./scripts/install.sh` ปิดแอปที่เปิดอยู่แล้วติดตั้งทับใน `/Applications`
 
-ถ้าไม่มี Mac ให้เปิด PR: CI (macos-15) รันเทสต์ build และแนบภาพหน้าจอเป็น artifact ชื่อ `previews`
+ถ้าไม่มี Mac ให้เปิด PR: CI (macos-15) รันเทสต์ build และแนบภาพหน้าจอเป็น artifact ชื่อ `previews` (ในภาพจาก CI ปุ่มของระบบจะเป็นป้ายห้ามสีเหลือง ไม่ใช่บั๊ก และอย่าเอาภาพชุดนี้ไปใส่ `docs`)
 
 ## กฎ
 
