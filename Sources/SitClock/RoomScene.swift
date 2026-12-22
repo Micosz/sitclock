@@ -90,7 +90,7 @@ struct RoomScene<Roommate: View, Bubble: View>: View {
                 ForEach(Array(RoomLayout.frames(slot).enumerated()), id: \.offset) { i, f in
                     let r = L.rect(f)
                     SlotFrame(title: slot.title, empty: room.equipped(slot) == nil, selected: selected == slot,
-                              showLabel: i == 0, compact: L.compact)
+                              showLabel: i == 0, labelAtBottom: RoomLayout.labelAtBottom.contains(slot), compact: L.compact)
                         .frame(width: r.width, height: r.height)
                         .contentShape(Rectangle())
                         .onTapGesture { onSelect(slot) }
@@ -555,6 +555,9 @@ struct RoomLayout {
     static let editOrder: [RoomSlot] = [.wall, .floor, .rug, .view, .curtain, .bigLeft, .bigRight, .table,
                                         .cornerLeft, .cornerRight, .shelf, .wallLeft, .wallRight, .ceiling, .windowPlant, .sill]
 
+    /// ช่องที่ป้ายชื่ออยู่ล่างกรอบ เพราะด้านบนโดนปุ่มมุมซ้ายบนหรือป้ายกระถางแขวนทับ
+    static let labelAtBottom: Set<RoomSlot> = [.ceiling, .curtain, .view]
+
     static func frame(_ slot: RoomSlot) -> CGRect { frames(slot)[0] }
 
     static func frames(_ slot: RoomSlot) -> [CGRect] {
@@ -588,11 +591,12 @@ struct SlotFrame: View {
     let empty: Bool
     let selected: Bool
     var showLabel = true
+    var labelAtBottom = false
     var compact = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
-        ZStack(alignment: .topLeading) {
+        ZStack(alignment: labelAtBottom ? .bottomLeading : .topLeading) {
             shape.fill(Color.accentColor.opacity(selected ? 0.22 : 0.04))
             shape.strokeBorder(Color.black.opacity(0.35), style: StrokeStyle(lineWidth: selected ? 3.5 : 2.5, dash: [6, 4]))
             shape.strokeBorder(selected ? Color.accentColor : Color.white,
