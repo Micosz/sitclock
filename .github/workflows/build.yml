@@ -20,3 +20,13 @@ jobs:
         with:
           name: SitClock
           path: build/SitClock.zip
+      # ภาพหน้าจอทุกแบบ ไว้ตรวจด้วยตาโดยไม่ต้องมี Mac
+      - name: Render previews
+        run: |
+          build/SitClock.app/Contents/MacOS/SitClock --render-preview build/previews
+          test -s build/previews/full-room-edit.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: build/previews
+          retention-days: 7
